@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EDUAI — AI-Powered Education Assistant (School Exhibition)</title>
+
+  <!-- Typography: Inter, Poppins, Outfit, Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Poppins:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="eduai-app">
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       LAYER 0: SUNLIT CUTTING MAT BACKGROUND (Green Vinyl + Slatted Sunlight)
+       ═══════════════════════════════════════════════════════════════════ -->
+  <canvas id="cutting-mat-canvas"></canvas>
+  <div id="scene-dimmer"></div>
+
+  <!-- FLOATING GLOBAL CONTROLS (Top-Right) -->
+  <div class="hero-top-controls">
+    <button id="btn-font" class="ui-nav-btn" aria-label="Change typography style" title="Toggle font: Poppins / Outfit / Inter">Aa</button>
+    <button id="btn-sound" class="ui-nav-btn" aria-label="Toggle sound" title="Sound on/off">🔇</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       SCREEN 1: HERO LANDING VIEW (Full Background Visible)
+       ═══════════════════════════════════════════════════════════════════ -->
+  <section id="screen-hero" class="hero-screen">
+    <div class="hero-content">
+      
+      <!-- Exhibition Top Badge -->
+      <div class="hero-badge">
+        <span class="live-dot"></span>
+        <span>CBSE CLASS 10 SCIENCE EXHIBITION • 2026</span>
+      </div>
+
+      <!-- Main Headline -->
+      <h1 class="hero-title">
+        <span class="logo-edu">EDU</span><span class="logo-ai">AI</span>
+      </h1>
+
+      <p class="hero-tagline">
+        AI = Study Partner &nbsp;•&nbsp; Teacher = Guru
+      </p>
+
+      <p class="hero-subtitle">
+        An intelligent educational companion for students and teachers. Discover authentic CBSE board questions, optimize revision with the 80/20 Pareto principle, and generate custom learning tools.
+      </p>
+
+      <!-- Main Action Buttons -->
+      <div class="hero-actions">
+        <button id="btn-enter-platform" class="btn-glow btn-large pulse">
+          🚀 Enter EDUAI Platform →
+        </button>
+        <button id="btn-hero-demo" class="btn-outline btn-large">
+          ⚡ Quick Exhibition Tour
+        </button>
+      </div>
+
+      <!-- Key Capabilities Ribbon -->
+      <div class="hero-pill-stats">
+        <span>📚 31 Dedicated Tools</span>
+        <span>•</span>
+        <span>🎯 10-Year CBSE PYQs</span>
+        <span>•</span>
+        <span>📊 80/20 Revision</span>
+        <span>•</span>
+        <span>👩‍🏫 Teacher Workspace</span>
+      </div>
+
+      <p class="hero-instruction">
+        Click to enter platform or press <kbd>Enter</kbd>
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════════════
+       SCREEN 2: FULL EDUAI PLATFORM (App Shell: Navbar + Sidebar + Stage)
+       ═══════════════════════════════════════════════════════════════════ -->
+  <div id="eduai-app-shell" class="eduai-app-shell hidden">
+    
+    <!-- Top Navigation Bar -->
+    <header class="eduai-navbar">
+      <!-- Mobile Tools Toggle Button -->
+      <button id="btn-toggle-sidebar" class="mobile-tools-toggle" aria-label="Toggle Tools Menu" title="Browse 31 Educational Tools">
+        <span class="hamburger-icon">☰</span>
+        <span class="mobile-toggle-label">31 Tools</span>
+      </button>
+
+      <div class="nav-brand-group" id="nav-btn-home" title="Click to return to Hero Landing Screen">
+        <div class="nav-logo">
+          <span class="logo-edu">EDU</span><span class="logo-ai">AI</span>
+        </div>
+        <div class="nav-badge">
+          <span class="live-dot"></span>
+          <span>STUDY PARTNER • GURU</span>
+        </div>
+      </div>
+
+      <!-- Center Search Prompt (Glassy Command Center Bar) -->
+      <div class="gd-prompt-pill" id="navbar-prompt-pill" title="Click or press Ctrl+K to search all 31 tools">
+        <div class="gd-orb"></div>
+        <span class="gd-prompt-lead">Search 31 tools, PYQs, formulas...</span>
+        <span class="gd-prompt-hotkey"><kbd>Ctrl</kbd> <kbd>K</kbd></span>
+      </div>
+
+      <!-- Section Category Tabs (Glassy Dock) -->
+      <nav class="nav-section-tabs gd-dock" id="nav-section-tabs">
+        <button class="nav-sec-btn active" data-section="A">🎓 Student (1–12)</button>
+        <button class="nav-sec-btn" data-section="B">⚡ Advanced AI (13–19)</button>
+        <button class="nav-sec-btn" data-section="C">👩‍🏫 Teacher (20–27)</button>
+        <button class="nav-sec-btn" data-section="D">🤖 Central AI (28)</button>
+        <button class="nav-sec-btn" data-section="E">📊 Progress (29–31)</button>
+      </nav>
+
+      <!-- Right Utility Actions -->
+      <div class="nav-actions">
+        <button id="btn-home-return" class="ui-nav-btn" title="Back to Hero Home">🏠 Home</button>
+        <button id="btn-quick-demo" class="btn-small btn-primary" title="Launch Exhibition Demo">⚡ Demos</button>
+      </div>
+    </header>
+
+    <!-- Main Layout: Sidebar + Stage -->
+    <div class="eduai-layout">
+      <!-- Mobile Drawer Backdrop (Clean overlay, zero blur) -->
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+      <!-- Left Sidebar (All 31 Tools) -->
+      <aside class="eduai-sidebar" id="eduai-sidebar">
+        <div class="sidebar-mobile-header">
+          <span class="sidebar-title">📚 31 Dedicated Tools</span>
+          <button id="btn-close-sidebar" class="sidebar-close-btn" aria-label="Close menu">✕</button>
+        </div>
+
+        <div class="sidebar-search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="tool-search-input" placeholder="Search 31 tools (e.g. quiz, formula, lesson)..." />
+        </div>
+
+        <div class="sidebar-tools-list" id="sidebar-tools-list">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+
+        <div class="sidebar-footer">
+          <span>Exhibition Mode • Press <kbd>R</kbd> to return home</span>
+        </div>
+      </aside>
+
+      <!-- Main Dynamic Tool Stage -->
+      <main class="eduai-stage-container">
+        <div id="main-tool-stage" class="main-tool-stage">
+          <!-- Active module renders its full functional view here -->
+        </div>
+      </main>
+    </div>
+
+    <!-- Global Footer -->
+    <footer id="global-footer">
+      EDUAI Exhibition Showcase • CBSE Class 10 Science & Math • "AI Empowers Learners, Gurus Guide Wisdom"
+    </footer>
+  </div>
+
+  <!-- Scripts in strict dependency order -->
+  <script src="cutting-mat.js"></script>
+  <script src="data.js"></script>
+  <script src="modules.js"></script>
+  <script src="app.js"></script>
+
+</body>
+</html>
