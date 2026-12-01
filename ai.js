@@ -85,12 +85,23 @@
       };
     }
 
-    if (DEFAULT_PROXY_URL) {
+    const autoVercelProxy = (
+      typeof window !== "undefined" &&
+      window.location &&
+      typeof window.location.protocol === "string" &&
+      window.location.protocol.startsWith("http") &&
+      window.location.hostname !== "localhost" &&
+      window.location.hostname !== "127.0.0.1" &&
+      !window.location.hostname.endsWith("github.io")
+    ) ? "/api/gemini" : "";
+
+    const proxyEndpoint = DEFAULT_PROXY_URL || autoVercelProxy;
+    if (proxyEndpoint) {
       return {
         provider: "gemini",
         apiKey: "__PROXY__",
         model: PROVIDERS.gemini.defaultModel,
-        endpoint: DEFAULT_PROXY_URL
+        endpoint: proxyEndpoint
       };
     }
 
