@@ -9,6 +9,9 @@
   "use strict";
 
   const STORAGE_KEY = "eduai_ai_config";
+  // Optional: paste your deployed Cloudflare Worker URL (from worker/eduai-proxy.js)
+  // so public GitHub Pages visitors use your key without exposing it in GitHub.
+  const DEFAULT_PROXY_URL = "";
 
   const PROVIDERS = {
     gemini: {
@@ -64,7 +67,8 @@
         if (parsed && parsed.disabled) {
           return { provider: "gemini", apiKey: "", model: PROVIDERS.gemini.defaultModel, endpoint: "" };
         }
-        if (parsed && parsed.provider && PROVIDERS[parsed.provider]) {
+        const hasCredential = Boolean((parsed && parsed.apiKey && parsed.apiKey.trim()) || (parsed && parsed.provider === "custom" && parsed.endpoint));
+        if (parsed && parsed.provider && PROVIDERS[parsed.provider] && hasCredential) {
           return parsed;
         }
       }
@@ -78,6 +82,15 @@
         apiKey: String(lc.apiKey).trim(),
         model: lc.model || PROVIDERS[p].defaultModel,
         endpoint: lc.endpoint || ""
+      };
+    }
+
+    if (DEFAULT_PROXY_URL) {
+      return {
+        provider: "gemini",
+        apiKey: "__PROXY__",
+        model: PROVIDERS.gemini.defaultModel,
+        endpoint: DEFAULT_PROXY_URL
       };
     }
 
@@ -222,7 +235,10 @@
     }
 
     if (cfg.provider === "gemini") {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const isProxy = Boolean(cfg.endpoint && cfg.apiKey === "__PROXY__");
+      const url = isProxy
+        ? cfg.endpoint
+        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       const parts = [];
       if (prompt) parts.push({ text: prompt });
       if (imageBase64) {
@@ -248,13 +264,13 @@
         body.generationConfig.responseMimeType = "application/json";
       }
 
+      const headers = { "Content-Type": "application/json" };
+      if (!isProxy) headers["x-goog-api-key"] = cfg.apiKey;
+
       const resp = await fetch(url, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": cfg.apiKey
-        },
-        body: JSON.stringify(body)
+        headers,
+        body: JSON.stringify(isProxy ? { model, body } : body)
       });
 
       const data = await resp.json().catch(() => ({}));
@@ -365,24 +381,10 @@
     if (!outputEl) return;
 
     if (!isConfigured()) {
-      outputEl.innerHTML = `
-        <div class="ai-offline-notice" style="padding: 1.1rem;">
-          <div>
-            <strong>🔑 Live AI Key Required (Demo Fallback Disabled)</strong>
-            <p style="margin-top:0.35rem; font-size:0.84rem; color:#fde68a;">
-              Connect your Google Gemini / Groq / OpenAI key to run live API responses instead of static demo output.
-            </p>
-          </div>
-          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-            <button type="button" class="btn-small btn-primary ai-open-key-btn">🔑 Connect API Key</button>
-            ${onFallback ? `<button type="button" class="btn-small btn-outline ai-manual-demo-btn">Preview Offline Sample</button>` : ""}
-          </div>
-        </div>
-      `;
-      outputEl.querySelector(".ai-open-key-btn").addEventListener("click", openSettingsModal);
-      const demoBtn = outputEl.querySelector(".ai-manual-demo-btn");
-      if (demoBtn && onFallback) {
-        demoBtn.addEventListener("click", () => onFallback({ isLive: false }));
+      if (onFallback) {
+        onFallback({ isLive: false });
+      } else {
+        openSettingsModal();
       }
       return;
     }

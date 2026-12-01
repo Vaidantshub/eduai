@@ -334,8 +334,13 @@
                 </select>
               </div>
             </div>
-            <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
+            <div class="form-group" style="margin-top: 0.9rem;">
+              <label>Or Enter Any Custom Chapter / Subject (Live AI 80/20 Breakdown):</label>
+              <input type="text" id="p80-custom" class="form-input" placeholder="e.g. Trigonometry, Carbon and its Compounds, Nationalism in India..." />
+            </div>
+            <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
               <button id="p80-btn-run" class="btn-primary">⚡ Calculate Pareto Distribution</button>
+              <button id="p80-btn-ai" class="btn-outline">✨ AI Custom Chapter 80/20</button>
             </div>
           </div>
 
@@ -343,7 +348,31 @@
         `;
 
         const runBtn = container.querySelector("#p80-btn-run");
+        const aiBtn = container.querySelector("#p80-btn-ai");
         const results = container.querySelector("#p80-results");
+
+        aiBtn.addEventListener("click", () => {
+          const customCh = container.querySelector("#p80-custom").value.trim() || container.querySelector("#p80-chapter").options[container.querySelector("#p80-chapter").selectedIndex].text;
+          const goal = container.querySelector("#p80-goal").value;
+          logActivity("80/20 Optimizer", "AI Pareto", customCh);
+          window.EDUAI_AI.runTool({
+            outputEl: results,
+            loadingText: `Analyzing 80/20 high-yield topic priorities for "${customCh}"...`,
+            buildPrompt: () => ({
+              system: "You are an expert CBSE academic strategist. Group topics of the requested chapter into Priority 1 (High-Frequency Core ~65% weightage), Priority 2 (Medium ~25%), and Priority 3 (Lower ~10%), explaining WHY each topic matters conceptually and giving recommended revision order. Never promise guaranteed marks.",
+              prompt: `Create an 80/20 Pareto study priority plan for CBSE chapter "${customCh}" (Target mode: ${goal}).`
+            }),
+            onSuccess: (res) => {
+              results.innerHTML = `
+                <div class="pareto-summary-card">
+                  <div style="margin-bottom:0.5rem;">${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}</div>
+                  <h3 style="color: var(--sun-gold);">${window.EDUAI_AI.escapeHtml(customCh)} — AI Pareto Breakdown</h3>
+                  <div class="ai-rich-body" style="margin-top:0.8rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div>
+                </div>`;
+            },
+            onFallback: calculatePareto
+          });
+        });
 
         function calculatePareto() {
           const chId = container.querySelector("#p80-chapter").value;
@@ -1790,14 +1819,18 @@
             </div>
 
             <div class="form-group" style="margin-top: 1rem;">
-              <label>Select Chapter to Schedule:</label>
-              <select id="plan-ch" class="form-input">
-                ${chapters.map(c => `<option value="${c.id}">${c.name} (${c.subject})</option>`).join("")}
-              </select>
+              <label>Select Chapter or Enter Any Custom Syllabus Target:</label>
+              <div class="form-grid-2">
+                <select id="plan-ch" class="form-input">
+                  ${chapters.map(c => `<option value="${c.id}">${c.name} (${c.subject})</option>`).join("")}
+                </select>
+                <input type="text" id="plan-custom" class="form-input" placeholder="Optional custom topic (e.g. Full Physics + Trigonometry)" />
+              </div>
             </div>
 
-            <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
+            <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
               <button id="plan-btn-gen" class="btn-primary">📅 Generate Realistic 7-Day Timetable</button>
+              <button id="plan-btn-ai" class="btn-outline">✨ Generate AI Custom Schedule</button>
             </div>
           </div>
 
@@ -1805,7 +1838,42 @@
         `;
 
         const genBtn = container.querySelector("#plan-btn-gen");
+        const aiPlanBtn = container.querySelector("#plan-btn-ai");
         const res = container.querySelector("#plan-results");
+
+        aiPlanBtn.addEventListener("click", () => {
+          const chId = container.querySelector("#plan-ch").value;
+          const hours = container.querySelector("#plan-hours").value;
+          const conf = container.querySelector("#plan-conf").value;
+          const targetDate = container.querySelector("#plan-date").value;
+          const ch = chapters.find(c => c.id === chId) || chapters[0];
+          const targetTopic = container.querySelector("#plan-custom").value.trim() || ch.name;
+          logActivity("Study Planner", "AI Custom Plan", targetTopic);
+
+          window.EDUAI_AI.runTool({
+            outputEl: res,
+            loadingText: `Building custom 7-day schedule for "${targetTopic}"...`,
+            buildPrompt: () => ({
+              system: "Create a realistic 7-day CBSE study timetable with Day 1..Day 7, daily practice targets, spaced revision blocks, and catch-up buffer time.",
+              prompt: `Topic/Syllabus: ${targetTopic}. Daily hours: ${hours}. Status: ${conf}. Target exam date: ${targetDate}.`
+            }),
+            onSuccess: (aiRes) => {
+              res.innerHTML = `
+                <div class="timetable-card">
+                  <div class="timetable-header">
+                    <div>
+                      <div style="margin-bottom:0.4rem;">${window.EDUAI_AI.modeBadgeHtml(true, aiRes.provider, aiRes.model)}</div>
+                      <h3>AI 7-Day Study Plan: ${window.EDUAI_AI.escapeHtml(targetTopic)}</h3>
+                    </div>
+                    <button id="btn-print-plan-ai" class="btn-outline btn-small">🖨️ Print</button>
+                  </div>
+                  <div class="ai-rich-body" style="margin-top:1rem;">${window.EDUAI_AI.markdownToHtml(aiRes.text)}</div>
+                </div>`;
+              res.querySelector("#btn-print-plan-ai").addEventListener("click", () => window.print());
+            },
+            onFallback: () => genBtn.click()
+          });
+        });
 
         genBtn.addEventListener("click", () => {
           const chId = container.querySelector("#plan-ch").value;
@@ -2685,12 +2753,37 @@
                   </div>
                   <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                     <button class="btn-outline btn-small btn-rev-reveal">👁️ Reveal Answer</button>
+                    <button class="btn-outline btn-small btn-rev-ai" data-q="${window.EDUAI_AI.escapeHtml(item.q)}">✨ AI Hint &amp; Steps</button>
                     <button class="btn-primary btn-small btn-reattempt" data-src="${item.source}" data-id="${item.id}">✓ Mark Mastered</button>
                   </div>
+                  <div class="rev-ai-box" style="margin-top:0.6rem;"></div>
                 </div>
               `).join("")}
             </div>
           `;
+
+          container.querySelectorAll(".btn-rev-ai").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const card = btn.closest(".rev-card");
+              const box = card.querySelector(".rev-ai-box");
+              const qText = btn.getAttribute("data-q");
+              window.EDUAI_AI.runTool({
+                outputEl: box,
+                loadingText: "Generating active-recall hint & steps...",
+                buildPrompt: () => ({
+                  system: "Give a crisp 2-step CBSE hint and final answer for this revision question.",
+                  prompt: qText
+                }),
+                onSuccess: (res) => {
+                  box.innerHTML = `<div class="exp-box">${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}<div class="ai-rich-body" style="margin-top:0.4rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div></div>`;
+                },
+                onFallback: () => {
+                  const ans = card.querySelector(".rev-ans");
+                  if (ans) ans.classList.remove("hidden");
+                }
+              });
+            });
+          });
 
           container.querySelectorAll(".btn-rev-reveal").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -3056,20 +3149,42 @@
             </div>
             <div style="margin-top:0.9rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
               <span id="qb-basket-count" style="font-size:0.9rem; color:var(--sun-gold); font-weight:700;">Test Basket: ${state.customQuestionBank.length} question(s)</span>
-              <div style="display:flex; gap:0.5rem;">
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button id="qb-btn-ai" class="btn-outline btn-small">✨ Generate Fresh AI Questions</button>
                 <button id="qb-btn-print" class="btn-primary btn-small">🖨️ Print Test Basket</button>
                 <button id="qb-btn-clear" class="btn-outline btn-small">Clear Basket</button>
               </div>
             </div>
           </div>
 
+          <div id="qb-ai-results" class="tool-results-area" style="margin-top: 1rem;"></div>
           <div id="qb-results" class="tool-results-area" style="margin-top: 1.5rem;"></div>
         `;
 
         const subjSel = container.querySelector("#qb-subj");
         const searchIn = container.querySelector("#qb-search");
+        const aiOutEl = container.querySelector("#qb-ai-results");
         const resultsEl = container.querySelector("#qb-results");
         const basketCount = container.querySelector("#qb-basket-count");
+
+        container.querySelector("#qb-btn-ai").addEventListener("click", () => {
+          const s = subjSel.value === "All" ? "CBSE Class 10 Science" : subjSel.value;
+          const q = searchIn.value.trim();
+          window.EDUAI_AI.runTool({
+            outputEl: aiOutEl,
+            loadingText: `Generating 4 fresh teacher bank questions for ${s}...`,
+            buildPrompt: () => ({
+              system: "You are a CBSE question bank author. Generate 4 fresh board-style questions (1x 1-mark, 1x 2-mark, 1x 3-mark, 1x 5-mark) with concise marking scheme answers.",
+              prompt: `Subject: ${s}. Focus keyword: ${q || "High-yield board syllabus"}.`
+            }),
+            onSuccess: (res) => {
+              aiOutEl.innerHTML = `<div class="qb-card" style="margin-bottom:1rem;">${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}<div class="ai-rich-body" style="margin-top:0.6rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div></div>`;
+            },
+            onFallback: () => {
+              aiOutEl.innerHTML = "";
+            }
+          });
+        });
 
         function renderRepo() {
           const s = subjSel.value;
@@ -3721,11 +3836,34 @@
               </div>
             </div>
 
+            <div style="margin-top: 1.4rem;">
+              <button id="btn-dash-ai-coach" class="btn-primary">✨ Get AI Study Coach Summary</button>
+              <div id="dash-ai-coach-out" style="margin-top: 1rem;"></div>
+            </div>
+
             <div class="pedagogical-disclaimer" style="margin-top: 2rem;">
               <strong>Exhibition Disclaimer:</strong> Activity metrics reflect practice frequency and formative self-testing within the demonstration platform. They do not constitute guaranteed predictions of official examination scores.
             </div>
           </div>
         `;
+
+        container.querySelector("#btn-dash-ai-coach").addEventListener("click", () => {
+          const out = container.querySelector("#dash-ai-coach-out");
+          window.EDUAI_AI.runTool({
+            outputEl: out,
+            loadingText: "Analyzing your progress metrics and recommending next study steps...",
+            buildPrompt: () => ({
+              system: "You are an encouraging CBSE Study Coach. Give 3 specific next study actions based on the student's real progress numbers without predicting exam scores.",
+              prompt: `Quizzes: ${state.quizStats.completed}, Avg Accuracy: ${state.quizStats.avgScore}%, Mastered Flashcards: ${state.flashcardProgress.mastered}, Bookmarks: ${state.bookmarks.length}, Strong: ${state.quizStats.strong.join(", ")}, Weak: ${state.quizStats.weak.join(", ")}.`
+            }),
+            onSuccess: (res) => {
+              out.innerHTML = `<div class="dash-col">${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}<div class="ai-rich-body" style="margin-top:0.6rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div></div>`;
+            },
+            onFallback: () => {
+              out.innerHTML = `<div class="dash-col"><p>Focus next on: <strong>${window.EDUAI_AI.escapeHtml(state.quizStats.weak.join(", ") || "Practice quizzes")}</strong> using Tool #2 (80/20 Optimizer) and Tool #18 (Smart Revision).</p></div>`;
+            }
+          });
+        });
       }
     }
   };
