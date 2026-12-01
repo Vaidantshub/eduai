@@ -2356,7 +2356,7 @@
                 out.innerHTML = `
                   <div class="img-sol-card">
                     <h4>📷 Uploaded Photo Ready: ${window.EDUAI_AI.escapeHtml(uploadedImage.name)}</h4>
-                    <p style="margin-top:0.5rem;">Connect a <strong>Google Gemini (Free)</strong> or <strong>OpenAI</strong> API key to scan and solve your uploaded photo using live Vision AI.</p>
+                    <p style="margin-top:0.5rem;">Connect a <strong>Groq API</strong> key (<code>qwen/qwen3.8-27b</code> Vision) to scan and solve your uploaded photo using live Vision AI.</p>
                   </div>`;
               }
             });

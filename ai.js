@@ -1,61 +1,38 @@
 /**
- * EDUAI — Live AI Engine & Provider Settings (ai.js)
- * Supports Google Gemini (Free Tier + Vision), Groq, OpenAI, and Custom Proxy/Endpoints.
- * Keys stay strictly in browser localStorage (never committed to Git).
- * Automatically falls back to Offline Demo Mode when no key is configured.
+ * EDUAI — Groq-Powered Live AI Engine (ai.js)
+ * Built exclusively for Groq (Text, JSON & Vision via qwen/qwen3.8-27b + gpt-oss-120b).
+ * Supports Vercel Serverless Proxy (/api/groq), local-config.js, and browser-local keys.
  */
 
 (function (window) {
   "use strict";
 
   const STORAGE_KEY = "eduai_ai_config";
-  // Optional: paste your deployed Cloudflare Worker URL (from worker/eduai-proxy.js)
-  // so public GitHub Pages visitors use your key without exposing it in GitHub.
   const DEFAULT_PROXY_URL = "";
+  const VISION_MODEL = "qwen/qwen3.8-27b";
 
   const PROVIDERS = {
-    gemini: {
-      id: "gemini",
-      label: "Google Gemini (Free Tier + Vision)",
-      defaultModel: "gemini-2.5-flash",
-      models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
-      supportsVision: true,
-      keyPlaceholder: "AQ.Ab... or AIzaSy...",
-      helpUrl: "https://aistudio.google.com/apikey",
-      helpText: "Get a free API key in 30 seconds from Google AI Studio (aistudio.google.com/apikey). Supports text + camera/image question solving."
-    },
     groq: {
       id: "groq",
-      label: "Groq (Free Tier • Ultra-Fast Llama 3)",
-      defaultModel: "llama-3.3-70b-versatile",
-      models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "meta-llama/llama-4-scout-17b-16e-instruct"],
-      supportsVision: false,
+      label: "Groq AI (Text + Vision • Ultra-Fast)",
+      defaultModel: "qwen/qwen3.8-27b",
+      models: ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+      supportsVision: true,
       endpoint: "https://api.groq.com/openai/v1/chat/completions",
       keyPlaceholder: "gsk_...",
       helpUrl: "https://console.groq.com/keys",
-      helpText: "Get a free ultra-fast key from console.groq.com/keys."
-    },
-    openai: {
-      id: "openai",
-      label: "OpenAI (GPT-4o-mini / GPT-4o)",
-      defaultModel: "gpt-4o-mini",
-      models: ["gpt-4o-mini", "gpt-4o"],
-      supportsVision: true,
-      endpoint: "https://api.openai.com/v1/chat/completions",
-      keyPlaceholder: "sk-...",
-      helpUrl: "https://platform.openai.com/api-keys",
-      helpText: "Uses your OpenAI API key directly from the browser."
+      helpText: "Powered by Groq (qwen/qwen3.8-27b for Vision + Text, openai/gpt-oss-120b for deep reasoning). Get keys at console.groq.com/keys."
     },
     custom: {
       id: "custom",
       label: "Custom OpenAI-Compatible / Proxy URL",
-      defaultModel: "gemini-2.5-flash",
+      defaultModel: "qwen/qwen3.8-27b",
       models: [],
       supportsVision: true,
-      endpoint: "https://openrouter.ai/api/v1/chat/completions",
-      keyPlaceholder: "Optional if your backend proxy holds the key",
+      endpoint: "/api/groq",
+      keyPlaceholder: "Optional if backend proxy holds GROQ_API_KEY",
       helpUrl: "",
-      helpText: "Use OpenRouter, a local Ollama proxy, or your own Cloudflare Worker proxy URL."
+      helpText: "Use /api/groq on Vercel or any OpenAI-compatible proxy endpoint."
     }
   };
 
@@ -65,7 +42,7 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.disabled) {
-          return { provider: "gemini", apiKey: "", model: PROVIDERS.gemini.defaultModel, endpoint: "" };
+          return { provider: "groq", apiKey: "", model: PROVIDERS.groq.defaultModel, endpoint: "" };
         }
         const hasCredential = Boolean((parsed && parsed.apiKey && parsed.apiKey.trim()) || (parsed && parsed.provider === "custom" && parsed.endpoint));
         if (parsed && parsed.provider && PROVIDERS[parsed.provider] && hasCredential) {
@@ -76,7 +53,7 @@
 
     if (typeof window !== "undefined" && window.EDUAI_LOCAL_CONFIG && window.EDUAI_LOCAL_CONFIG.apiKey) {
       const lc = window.EDUAI_LOCAL_CONFIG;
-      const p = PROVIDERS[lc.provider] ? lc.provider : "gemini";
+      const p = PROVIDERS[lc.provider] ? lc.provider : "groq";
       return {
         provider: p,
         apiKey: String(lc.apiKey).trim(),
@@ -93,31 +70,32 @@
       window.location.hostname !== "localhost" &&
       window.location.hostname !== "127.0.0.1" &&
       !window.location.hostname.endsWith("github.io")
-    ) ? "/api/gemini" : "";
+    ) ? "/api/groq" : "";
 
     const proxyEndpoint = DEFAULT_PROXY_URL || autoVercelProxy;
     if (proxyEndpoint) {
       return {
-        provider: "gemini",
+        provider: "groq",
         apiKey: "__PROXY__",
-        model: PROVIDERS.gemini.defaultModel,
+        model: PROVIDERS.groq.defaultModel,
         endpoint: proxyEndpoint
       };
     }
 
     return {
-      provider: "gemini",
+      provider: "groq",
       apiKey: "",
-      model: PROVIDERS.gemini.defaultModel,
+      model: PROVIDERS.groq.defaultModel,
       endpoint: ""
     };
   }
 
   function saveConfig(cfg) {
+    const p = PROVIDERS[cfg.provider] ? cfg.provider : "groq";
     const clean = {
-      provider: PROVIDERS[cfg.provider] ? cfg.provider : "gemini",
+      provider: p,
       apiKey: (cfg.apiKey || "").trim(),
-      model: (cfg.model || "").trim() || PROVIDERS[cfg.provider || "gemini"].defaultModel,
+      model: (cfg.model || "").trim() || PROVIDERS[p].defaultModel,
       endpoint: (cfg.endpoint || "").trim(),
       disabled: false
     };
@@ -234,78 +212,25 @@
     return html;
   }
 
+  function stripThinkBlocks(text) {
+    return String(text || "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  }
+
   async function ask({ system, prompt, imageBase64, imageMimeType, temperature = 0.4, maxTokens = 2048, jsonMode = false }) {
     const cfg = getConfig();
     if (!isConfigured()) {
-      const err = new Error("API key is not configured yet.");
+      const err = new Error("Groq API key is not configured yet.");
       err.code = "NO_KEY";
       throw err;
     }
 
-    const provider = PROVIDERS[cfg.provider] || PROVIDERS.gemini;
-    const model = cfg.model || provider.defaultModel;
+    const provider = PROVIDERS[cfg.provider] || PROVIDERS.groq;
+    const chosenModel = cfg.model || provider.defaultModel;
+    const model = imageBase64 ? VISION_MODEL : chosenModel;
 
-    if (imageBase64 && !provider.supportsVision) {
-      throw new Error(`${provider.label} does not support image input in this preset. Switch to Google Gemini (Free) or OpenAI for Image Question Solver.`);
-    }
-
-    if (cfg.provider === "gemini") {
-      const isProxy = Boolean(cfg.endpoint && cfg.apiKey === "__PROXY__");
-      const url = isProxy
-        ? cfg.endpoint
-        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-      const parts = [];
-      if (prompt) parts.push({ text: prompt });
-      if (imageBase64) {
-        parts.push({
-          inline_data: {
-            mime_type: imageMimeType || "image/jpeg",
-            data: imageBase64
-          }
-        });
-      }
-
-      const body = {
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          temperature,
-          maxOutputTokens: maxTokens
-        }
-      };
-      if (system) {
-        body.systemInstruction = { parts: [{ text: system }] };
-      }
-      if (jsonMode) {
-        body.generationConfig.responseMimeType = "application/json";
-      }
-
-      const headers = { "Content-Type": "application/json" };
-      if (!isProxy) headers["x-goog-api-key"] = cfg.apiKey;
-
-      const resp = await fetch(url, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(isProxy ? { model, body } : body)
-      });
-
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        const msg = data.error && data.error.message ? data.error.message : `HTTP ${resp.status}`;
-        throw new Error(`Gemini API Error: ${msg}`);
-      }
-
-      const candidate = data.candidates && data.candidates[0];
-      const text = candidate && candidate.content && candidate.content.parts
-        ? candidate.content.parts.map(p => p.text || "").join("\n").trim()
-        : "";
-      if (!text) throw new Error("Gemini returned an empty response.");
-
-      return { text, provider: "Gemini", model, isLive: true };
-    }
-
-    // OpenAI-compatible (Groq / OpenAI / Custom)
-    const endpoint = cfg.provider === "custom" ? cfg.endpoint : provider.endpoint;
-    if (!endpoint) throw new Error("Missing custom endpoint URL.");
+    const isProxy = Boolean(cfg.endpoint && cfg.apiKey === "__PROXY__");
+    const endpoint = cfg.provider === "custom" ? cfg.endpoint : (isProxy ? cfg.endpoint : provider.endpoint);
+    if (!endpoint) throw new Error("Missing Groq endpoint URL.");
 
     const messages = [];
     if (system) messages.push({ role: "system", content: system });
@@ -323,7 +248,9 @@
     }
 
     const headers = { "Content-Type": "application/json" };
-    if (cfg.apiKey) headers["Authorization"] = `Bearer ${cfg.apiKey}`;
+    if (!isProxy && cfg.apiKey) {
+      headers["Authorization"] = `Bearer ${cfg.apiKey}`;
+    }
 
     const payload = {
       model,
@@ -331,7 +258,7 @@
       temperature,
       max_tokens: maxTokens
     };
-    if (jsonMode && cfg.provider !== "custom") {
+    if (jsonMode && !imageBase64 && cfg.provider !== "custom") {
       payload.response_format = { type: "json_object" };
     }
 
@@ -344,19 +271,20 @@
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       const msg = data.error && data.error.message ? data.error.message : `HTTP ${resp.status}`;
-      throw new Error(`${provider.label} Error: ${msg}`);
+      throw new Error(`Groq API Error: ${msg}`);
     }
 
-    const text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content
-      ? data.choices[0].message.content.trim()
+    const rawText = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content
+      ? data.choices[0].message.content
       : "";
-    if (!text) throw new Error("AI provider returned an empty response.");
+    const text = stripThinkBlocks(rawText);
+    if (!text) throw new Error("Groq returned an empty response.");
 
-    return { text, provider: cfg.provider.toUpperCase(), model, isLive: true };
+    return { text, provider: "Groq", model, isLive: true };
   }
 
   function parseJsonResponse(rawText) {
-    let cleaned = String(rawText || "").trim();
+    let cleaned = stripThinkBlocks(rawText);
     cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
     try {
       return JSON.parse(cleaned);
@@ -371,7 +299,7 @@
           return JSON.parse(cleaned.slice(start, end + 1));
         }
       }
-      throw new Error("AI response was not valid JSON. Please try again.");
+      throw new Error("Groq response was not valid JSON. Please try again.");
     }
   }
 
@@ -383,15 +311,11 @@
 
   function modeBadgeHtml(isLive, provider, model) {
     if (isLive) {
-      return `<span class="tag-verified" title="Generated live via ${escapeHtml(model || '')}">✨ Live AI (${escapeHtml(provider || 'API')})</span>`;
+      return `<span class="tag-verified" title="Generated live via ${escapeHtml(model || '')}">✨ Live AI (${escapeHtml(provider || 'Groq')})</span>`;
     }
-    return `<span class="tag-meta ai-offline-badge" style="cursor:pointer;" onclick="window.EDUAI_AI.openSettingsModal()">📦 Offline Demo • Click to Connect API Key</span>`;
+    return `<span class="tag-meta ai-offline-badge" style="cursor:pointer;" onclick="window.EDUAI_AI.openSettingsModal()">📦 Offline Demo • Click to Connect Groq Key</span>`;
   }
 
-  /**
-   * Unified runner for AI tools: handles configured live calls, loading spinner,
-   * graceful error card with retry/settings/fallback, and unconfigured offline fallback.
-   */
   async function runTool({ outputEl, loadingText, buildPrompt, expectJson = false, temperature = 0.4, onSuccess, onFallback }) {
     if (!outputEl) return;
 
@@ -404,7 +328,7 @@
       return;
     }
 
-    outputEl.innerHTML = `<div class="loading-spinner">✨ ${escapeHtml(loadingText || "Thinking with Live AI...")}</div>`;
+    outputEl.innerHTML = `<div class="loading-spinner">⚡ ${escapeHtml(loadingText || "Thinking with Groq AI...")}</div>`;
 
     try {
       const req = buildPrompt();
@@ -415,10 +339,10 @@
     } catch (err) {
       outputEl.innerHTML = `
         <div class="ai-error-card">
-          <h4>⚠️ Live AI Request Failed</h4>
+          <h4>⚠️ Groq AI Request Failed</h4>
           <p style="margin: 0.4rem 0; color: #fecaca;">${escapeHtml(err.message)}</p>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.8rem;">
-            <button type="button" id="ai-err-settings" class="btn-primary btn-small">🔑 Check API Key & Provider</button>
+            <button type="button" id="ai-err-settings" class="btn-primary btn-small">🔑 Check Groq Key & Model</button>
             ${onFallback ? `<button type="button" id="ai-err-fallback" class="btn-outline btn-small">📦 View Offline Sample Instead</button>` : ""}
           </div>
         </div>
@@ -437,12 +361,12 @@
     pills.forEach(btn => {
       if (active) {
         btn.classList.add("ai-live-active");
-        btn.innerHTML = `<span class="live-dot"></span><span>AI: ${escapeHtml(cfg.provider.toUpperCase())}</span>`;
-        btn.title = `Live AI Connected (${cfg.provider} • ${cfg.model}). Click to change.`;
+        btn.innerHTML = `<span class="live-dot"></span><span>AI: GROQ</span>`;
+        btn.title = `Live Groq AI Connected (${cfg.model}). Click to change.`;
       } else {
         btn.classList.remove("ai-live-active");
-        btn.innerHTML = `<span>🔑 AI Key</span>`;
-        btn.title = "Connect Gemini / Groq / OpenAI API Key to enable Live Working App";
+        btn.innerHTML = `<span>🔑 Groq Key</span>`;
+        btn.title = "Connect Groq API Key";
       }
     });
   }
@@ -457,9 +381,9 @@
       <div class="ai-modal-card" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
         <div class="ai-modal-head">
           <div>
-            <h3 id="ai-modal-title">🔑 Connect Live AI API Key</h3>
+            <h3 id="ai-modal-title">⚡ Connect Groq Live AI</h3>
             <p style="font-size: 0.82rem; color: #cbd5e1; margin-top: 0.2rem;">
-              Stored safely only in your browser (<code>localStorage</code>) — never uploaded or saved in GitHub.
+              Stored safely only in your browser (<code>localStorage</code>) — never uploaded to GitHub.
             </p>
           </div>
           <button type="button" id="ai-modal-close" class="sidebar-close-btn" aria-label="Close">✕</button>
@@ -467,7 +391,7 @@
 
         <div class="ai-modal-body">
           <div class="form-group">
-            <label>1. Choose AI Provider:</label>
+            <label>1. AI Provider:</label>
             <select id="ai-cfg-provider" class="form-input">
               ${Object.values(PROVIDERS).map(p => `<option value="${p.id}">${p.label}</option>`).join("")}
             </select>
@@ -475,23 +399,23 @@
           </div>
 
           <div class="form-group" style="margin-top: 0.85rem;">
-            <label>2. Paste Your API Key:</label>
+            <label>2. Paste Groq API Key:</label>
             <div style="display: flex; gap: 0.4rem;">
-              <input type="password" id="ai-cfg-key" class="form-input" autocomplete="off" placeholder="AIzaSy..." />
+              <input type="password" id="ai-cfg-key" class="form-input" autocomplete="off" placeholder="gsk_..." />
               <button type="button" id="ai-cfg-toggle-vis" class="btn-outline btn-small" title="Show/Hide Key">👁️</button>
             </div>
           </div>
 
           <div class="form-grid-2" style="margin-top: 0.85rem;">
             <div class="form-group">
-              <label>3. Model Name:</label>
-              <input type="text" id="ai-cfg-model" class="form-input" list="ai-model-suggestions" placeholder="gemini-2.5-flash" />
+              <label>3. Groq Model:</label>
+              <input type="text" id="ai-cfg-model" class="form-input" list="ai-model-suggestions" placeholder="qwen/qwen3.8-27b" />
               <datalist id="ai-model-suggestions"></datalist>
             </div>
 
             <div class="form-group" id="ai-cfg-endpoint-group">
-              <label>Custom Endpoint / Proxy URL:</label>
-              <input type="url" id="ai-cfg-endpoint" class="form-input" placeholder="https://openrouter.ai/api/v1/chat/completions" />
+              <label>Custom Proxy URL:</label>
+              <input type="url" id="ai-cfg-endpoint" class="form-input" placeholder="/api/groq" />
             </div>
           </div>
 
@@ -499,10 +423,10 @@
         </div>
 
         <div class="ai-modal-footer">
-          <button type="button" id="ai-cfg-clear" class="btn-outline btn-small">🗑️ Clear Key (Demo Mode)</button>
+          <button type="button" id="ai-cfg-clear" class="btn-outline btn-small">🗑️ Reset to Default</button>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
             <button type="button" id="ai-cfg-test" class="btn-outline">⚡ Test Connection</button>
-            <button type="button" id="ai-cfg-save" class="btn-primary">💾 Save & Activate Live AI</button>
+            <button type="button" id="ai-cfg-save" class="btn-primary">💾 Save & Activate Groq</button>
           </div>
         </div>
       </div>
@@ -520,9 +444,9 @@
     const statusEl = modal.querySelector("#ai-cfg-test-status");
 
     function syncProviderFields(keepUserValues = false) {
-      const p = PROVIDERS[pSelect.value] || PROVIDERS.gemini;
+      const p = PROVIDERS[pSelect.value] || PROVIDERS.groq;
       helpEl.innerHTML = p.helpUrl
-        ? `${escapeHtml(p.helpText)} <a href="${p.helpUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--sun-gold); text-decoration: underline;">Open Key Portal ↗</a>`
+        ? `${escapeHtml(p.helpText)} <a href="${p.helpUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--sun-gold); text-decoration: underline;">Groq Console ↗</a>`
         : escapeHtml(p.helpText);
       keyInput.placeholder = p.keyPlaceholder;
       modelList.innerHTML = p.models.map(m => `<option value="${m}">`).join("");
@@ -551,14 +475,14 @@
         model: modelInput.value,
         endpoint: endpointInput.value
       });
-      statusEl.innerHTML = `<div class="reattempt-success">✓ Saved! Live AI is now active across EDUAI tools.</div>`;
+      statusEl.innerHTML = `<div class="reattempt-success">✓ Saved! Groq AI is now active across EDUAI tools.</div>`;
       setTimeout(closeSettingsModal, 600);
     });
 
     modal.querySelector("#ai-cfg-clear").addEventListener("click", () => {
       clearConfig();
       keyInput.value = "";
-      statusEl.innerHTML = `<div class="examiner-tip-box">Switched to Offline Demo Mode. Key removed from browser storage.</div>`;
+      statusEl.innerHTML = `<div class="examiner-tip-box">Reset to default configuration.</div>`;
     });
 
     modal.querySelector("#ai-cfg-test").addEventListener("click", async () => {
@@ -569,7 +493,7 @@
         model: modelInput.value,
         endpoint: endpointInput.value
       });
-      statusEl.innerHTML = `<div class="loading-spinner">Testing connection to ${escapeHtml(pSelect.value.toUpperCase())}...</div>`;
+      statusEl.innerHTML = `<div class="loading-spinner">Testing Groq connection...</div>`;
       const t0 = performance.now();
       try {
         const res = await ask({
@@ -590,16 +514,16 @@
     ensureModalExists();
     const modal = document.getElementById("eduai-api-modal");
     const cfg = getConfig();
-    modal.querySelector("#ai-cfg-provider").value = cfg.provider || "gemini";
-    modal.querySelector("#ai-cfg-key").value = cfg.apiKey || "";
-    modal.querySelector("#ai-cfg-model").value = cfg.model || PROVIDERS[cfg.provider || "gemini"].defaultModel;
+    modal.querySelector("#ai-cfg-provider").value = PROVIDERS[cfg.provider] ? cfg.provider : "groq";
+    modal.querySelector("#ai-cfg-key").value = cfg.apiKey === "__PROXY__" ? "" : (cfg.apiKey || "");
+    modal.querySelector("#ai-cfg-model").value = cfg.model || PROVIDERS.groq.defaultModel;
     modal.querySelector("#ai-cfg-endpoint").value = cfg.endpoint || "";
     modal.querySelector("#ai-cfg-test-status").innerHTML = "";
 
-    const p = PROVIDERS[cfg.provider] || PROVIDERS.gemini;
+    const p = PROVIDERS[cfg.provider] || PROVIDERS.groq;
     const helpEl = modal.querySelector("#ai-cfg-help");
     helpEl.innerHTML = p.helpUrl
-      ? `${escapeHtml(p.helpText)} <a href="${p.helpUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--sun-gold); text-decoration: underline;">Open Key Portal ↗</a>`
+      ? `${escapeHtml(p.helpText)} <a href="${p.helpUrl}" target="_blank" rel="noopener noreferrer" style="color: var(--sun-gold); text-decoration: underline;">Groq Console ↗</a>`
       : escapeHtml(p.helpText);
     modal.querySelector("#ai-cfg-endpoint-group").style.display = p.id === "custom" ? "flex" : "none";
     modal.querySelector("#ai-model-suggestions").innerHTML = p.models.map(m => `<option value="${m}">`).join("");
