@@ -122,7 +122,11 @@
       disabled: false
     };
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+      if (!clean.apiKey && !clean.endpoint) {
+        localStorage.removeItem(STORAGE_KEY);
+      } else {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+      }
     } catch (e) {}
     updateStatusUI();
     return clean;
