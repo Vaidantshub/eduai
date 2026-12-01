@@ -11,6 +11,11 @@ $RECYCLE.BIN/
 *.swp
 *.swo
 
+# Local secrets / API keys (NEVER commit to GitHub)
+local-config.js
+.env
+.env.*
+
 # Node / Scratch temp
 node_modules/
 .npm

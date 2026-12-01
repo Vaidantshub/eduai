@@ -31,7 +31,10 @@
     bookmarks: safeGet("eduai_bookmarks", []),
     quizStats: safeGet("eduai_quiz_stats", { completed: 3, avgScore: 82, strong: ["Balancing Equations", "Spherical Mirrors"], weak: ["Refraction Snell Law", "Double Circulation"] }),
     flashcardProgress: safeGet("eduai_flashcard_progress", { mastered: 5, learning: 8, revision: 3 }),
+    missedQuestions: safeGet("eduai_missed_questions", []),
     customQuestionBank: safeGet("eduai_qbank_custom", []),
+    planProgress: safeGet("eduai_plan_checks", {}),
+    learningPathStage: safeGet("eduai_path_stage", { optics: 3, chemistry: 2 }),
     activeQuiz: null
   };
 
@@ -51,11 +54,15 @@
 
   // Helper for rendering standard tool header banner
   function renderToolHeader(module) {
+    const aiReady = window.EDUAI_AI && window.EDUAI_AI.isConfigured();
     return `
       <div class="tool-banner">
         <div class="tool-badge-row">
           <span class="tool-section-badge">Section ${module.section} • ${module.badge}</span>
           <span class="tool-id-badge">Tool #${module.id}</span>
+          ${aiReady
+            ? `<span class="tag-verified">✨ Live AI Active</span>`
+            : `<span class="tag-meta" style="cursor:pointer;" onclick="window.EDUAI_AI && window.EDUAI_AI.openSettingsModal()">🔑 Offline Demo (Click to Add API Key)</span>`}
         </div>
         <h2 class="tool-title">${module.icon} ${module.name}</h2>
         <p class="tool-purpose"><strong>Purpose:</strong> ${module.desc}</p>
@@ -213,8 +220,9 @@
                       <p class="pyq-source"><strong>Paper Reference:</strong> ${q.source}</p>
                     </div>
 
-                    <div class="pyq-actions">
+                    <div class="pyq-actions" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                       <button class="btn-small btn-outline btn-toggle-exp" data-target="exp-${q.id}">💡 View Official CBSE Solution</button>
+                      <button class="btn-small btn-outline btn-ai-pyq-exp" data-id="${q.id}">✨ AI Step-by-Step Explain</button>
                     </div>
 
                     <div id="exp-${q.id}" class="pyq-explanation hidden">
@@ -224,6 +232,7 @@
                         ${q.keywords ? `<p class="keywords-pill">Key Grading Points: ${q.keywords.map(k => `<code>${k}</code>`).join(" ")}</p>` : ''}
                       </div>
                     </div>
+                    <div id="ai-exp-${q.id}" class="pyq-explanation hidden"></div>
                   </div>
                 `).join("")}
               </div>
@@ -237,6 +246,30 @@
                   target.classList.toggle("hidden");
                   btn.textContent = target.classList.contains("hidden") ? "💡 View Official CBSE Solution" : "Hide Solution";
                 }
+              });
+            });
+
+            resultsArea.querySelectorAll(".btn-ai-pyq-exp").forEach(btn => {
+              btn.addEventListener("click", () => {
+                const qId = btn.getAttribute("data-id");
+                const qObj = filtered.find(item => item.id === qId);
+                const box = document.getElementById("ai-exp-" + qId);
+                if (!qObj || !box || !window.EDUAI_AI) return;
+                box.classList.remove("hidden");
+                window.EDUAI_AI.runTool({
+                  outputEl: box,
+                  loadingText: "Generating detailed CBSE student explanation...",
+                  buildPrompt: () => ({
+                    system: "You are a CBSE Class 10 board tutor. Explain the given verified previous year question clearly with marking breakdown, intuition, and common mistakes to avoid.",
+                    prompt: `Question (${qObj.marks} Marks, ${qObj.subject}): ${qObj.question}\nReference Answer: ${qObj.explanation}`
+                  }),
+                  onSuccess: (res) => {
+                    box.innerHTML = `<div class="exp-box">${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}<div style="margin-top:0.5rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div></div>`;
+                  },
+                  onFallback: () => {
+                    box.innerHTML = `<div class="exp-box"><strong>Offline Breakdown:</strong><p style="margin-top:0.4rem;">${qObj.explanation.replace(/\\n/g, '<br/>')}</p></div>`;
+                  }
+                });
               });
             });
 
@@ -501,128 +534,133 @@
 
         const askBtn = container.querySelector("#tutor-btn-ask");
         const chatStream = container.querySelector("#tutor-chat-stream");
+        let lastContext = "";
 
-        function respondToDoubt(doubtText) {
-          const prompt = doubtText || container.querySelector("#tutor-prompt").value.trim();
-          if (!prompt) return;
+        function attachFollowup() {
+          const fBtn = container.querySelector("#btn-tutor-followup");
+          if (fBtn) {
+            fBtn.addEventListener("click", () => {
+              const fInput = container.querySelector("#tutor-followup-input").value.trim();
+              if (fInput) respondToDoubt(fInput, true);
+            });
+          }
+        }
 
-          const lang = container.querySelector("#tutor-lang").value;
-          chatStream.innerHTML = `<div class="loading-spinner">Tutor is analyzing concept and formulating pedagogical breakdown in ${selectedMode} mode...</div>`;
-
-          logActivity("AI Personal Tutor", "Ask Doubt", prompt);
-
-          setTimeout(() => {
-            let explanation = "";
-
-            if (prompt.toLowerCase().includes("headlight") || prompt.toLowerCase().includes("concave")) {
-              if (selectedMode === "beginner") {
-                explanation = `
-                  <div class="tutor-response-box">
-                    <div class="tutor-response-header">
-                      <span class="tag-meta">🌱 Beginner Mode • Concave Mirror & Headlights</span>
-                      <span class="tag-meta">${lang}</span>
-                    </div>
-                    <h4>1. What Does This Mean?</h4>
-                    <p>Imagine holding a flashlight: you don't want light spreading randomly in the sky; you want a strong, straight beam pointing far down the road so you can drive safely at night.</p>
-                    <h4>2. Why Does It Work?</h4>
-                    <p>A concave mirror is shaped like the inside of an ice-cream scoop. It has a special sweet spot called the <strong>Focus (F)</strong>. If you place a bright bulb right at that focus, all the light rays bounce off the shiny curved surface and shoot straight forward as a parallel, concentrated beam.</p>
-                    <h4>3. Real Life Example:</h4>
-                    <p>Car headlights, searchlights, and dentist mirrors all use this exact optical magic.</p>
-                  </div>
-                `;
-              } else if (selectedMode === "exam") {
-                explanation = `
-                  <div class="tutor-response-box">
-                    <div class="tutor-response-header">
-                      <span class="tag-meta">🎯 Exam Mode • CBSE Model Answer (2 Marks)</span>
-                    </div>
-                    <h4>Q: Why are concave mirrors used in car headlights?</h4>
-                    <div class="exam-answer-box">
-                      <p><strong>Answer:</strong></p>
-                      <p>Concave mirrors are used as reflectors in automobile headlights because when a light source (bulb) is placed at the <strong>principal focus (F)</strong> of a concave mirror, the reflected rays emerge as a <strong>powerful parallel beam of light</strong> that travels a long distance along the road without dispersing.</p>
-                      <p style="margin-top: 0.5rem;"><strong>Key Grading Criteria:</strong></p>
-                      <ul>
-                        <li>Source placed at principal focus (+1 mark)</li>
-                        <li>Produces strong parallel beam of light (+1 mark)</li>
-                      </ul>
-                    </div>
-                  </div>
-                `;
-              } else if (selectedMode === "hint") {
-                explanation = `
-                  <div class="tutor-response-box">
-                    <div class="tutor-response-header">
-                      <span class="tag-meta">🔍 Hint Mode • Step-by-Step Clues</span>
-                    </div>
-                    <div class="hint-step"><strong>Hint 1:</strong> Think about the shape of a concave mirror. Does it converge rays or diverge rays?</div>
-                    <div class="hint-step" style="margin-top: 0.5rem;"><strong>Hint 2:</strong> What happens to light rays coming from the principal focus when they hit a concave mirror? Which rule of reflection applies?</div>
-                    <p style="margin-top: 1rem; color: var(--sun-gold);">Can you recall the ray diagram where a ray passing through F becomes parallel to the principal axis?</p>
-                  </div>
-                `;
-              } else {
-                explanation = `
-                  <div class="tutor-response-box">
-                    <div class="tutor-response-header">
-                      <span class="tag-meta">💡 Concept Mode • Full Pedagogical Breakdown</span>
-                    </div>
-                    <h4>1. Concept Definition & Purpose</h4>
-                    <p>A concave mirror (converging mirror) has an inward curving reflective surface that focuses incoming parallel rays to a single point (F). Conversely, by the Principle of Reversibility of Light, rays originating from F become parallel after reflection.</p>
-                    <h4>2. Optical Geometry & Mechanism</h4>
-                    <p>When the filament of a headlight bulb is positioned precisely at the <strong>Principal Focus (F)</strong>:</p>
-                    <ul>
-                      <li>Incident rays from the bulb strike different points on the spherical reflective boundary.</li>
-                      <li>According to the laws of reflection (Angle i = Angle r), every reflected ray emerges parallel to the principal axis.</li>
-                      <li>This yields a concentrated, non-divergent light cylinder that illuminates distant road hazards.</li>
-                    </ul>
-                    <h4>3. Relevant Mathematical Formula</h4>
-                    <p><code>1/f = 1/v + 1/u</code>. When object distance <code>u = -f</code>, image distance <code>v → ∞</code> (parallel beam extends to infinity).</p>
-                    <h4>4. Common Mistake to Avoid</h4>
-                    <p>Do NOT confuse concave mirrors with convex mirrors. Convex mirrors DIVERGE light and give a wide field of view, which is why convex mirrors are used as rear-view mirrors, never headlights!</p>
-                  </div>
-                `;
-              }
-            } else {
+        function renderTutorFallback(prompt, lang) {
+          let explanation = "";
+          if (prompt.toLowerCase().includes("headlight") || prompt.toLowerCase().includes("concave")) {
+            if (selectedMode === "beginner") {
               explanation = `
                 <div class="tutor-response-box">
                   <div class="tutor-response-header">
-                    <span class="tag-meta">💡 Tutor Response • ${selectedMode.toUpperCase()} MODE</span>
+                    <span class="tag-meta">🌱 Beginner Mode • Concave Mirror & Headlights</span>
                     <span class="tag-meta">${lang}</span>
                   </div>
-                  <h4>Doubt Analysis: "${prompt}"</h4>
-                  <p><strong>Core Concept:</strong> This concept forms an essential pillar of the CBSE Class 10 curriculum.</p>
-                  <div class="tutor-steps" style="margin: 1rem 0;">
-                    <div class="step-card">
-                      <strong>1. Underlying Principle:</strong>
-                      In science, physical phenomena are governed by conservation laws (Conservation of Mass, Energy, and Momentum).
-                    </div>
-                    <div class="step-card" style="margin-top: 0.5rem;">
-                      <strong>2. Step-by-Step Resolution:</strong>
-                      Identify your known variables, write down the governing formula, check your SI units (convert cm to m where needed), and carry out stoichiometric or algebraic substitutions carefully.
-                    </div>
-                    <div class="step-card" style="margin-top: 0.5rem;">
-                      <strong>3. Practical Application:</strong>
-                      Understanding this concept allows you to solve both theoretical reasoning and multi-step numerical problems in board examinations.
-                    </div>
+                  <h4>1. What Does This Mean?</h4>
+                  <p>Imagine holding a flashlight: you don't want light spreading randomly in the sky; you want a strong, straight beam pointing far down the road so you can drive safely at night.</p>
+                  <h4>2. Why Does It Work?</h4>
+                  <p>A concave mirror is shaped like the inside of an ice-cream scoop. It has a special sweet spot called the <strong>Focus (F)</strong>. If you place a bright bulb right at that focus, all the light rays bounce off the shiny curved surface and shoot straight forward as a parallel, concentrated beam.</p>
+                </div>`;
+            } else if (selectedMode === "exam") {
+              explanation = `
+                <div class="tutor-response-box">
+                  <div class="tutor-response-header"><span class="tag-meta">🎯 Exam Mode • CBSE Model Answer (2 Marks)</span></div>
+                  <h4>Q: Why are concave mirrors used in car headlights?</h4>
+                  <div class="exam-answer-box">
+                    <p>Concave mirrors are used as reflectors in automobile headlights because when a light source (bulb) is placed at the <strong>principal focus (F)</strong> of a concave mirror, the reflected rays emerge as a <strong>powerful parallel beam of light</strong> that travels a long distance along the road without dispersing.</p>
+                  </div>
+                </div>`;
+            } else if (selectedMode === "hint") {
+              explanation = `
+                <div class="tutor-response-box">
+                  <div class="tutor-response-header"><span class="tag-meta">🔍 Hint Mode • Step-by-Step Clues</span></div>
+                  <div class="hint-step"><strong>Hint 1:</strong> Think about the shape of a concave mirror. Does it converge rays or diverge rays?</div>
+                  <div class="hint-step" style="margin-top: 0.5rem;"><strong>Hint 2:</strong> What happens to light rays coming from the principal focus when they hit a concave mirror?</div>
+                </div>`;
+            } else {
+              explanation = `
+                <div class="tutor-response-box">
+                  <div class="tutor-response-header"><span class="tag-meta">💡 Concept Mode • Full Pedagogical Breakdown</span></div>
+                  <h4>1. Concept Definition & Optical Geometry</h4>
+                  <p>When the filament of a headlight bulb is positioned precisely at the <strong>Principal Focus (F)</strong>, incident rays reflect parallel to the principal axis (<code>1/f = 1/v + 1/u</code>, when <code>u = -f</code>, <code>v → ∞</code>).</p>
+                  <h4>2. Common Mistake to Avoid</h4>
+                  <p>Convex mirrors diverge light (used for rear-view mirrors), whereas concave mirrors converge or beam light from focus.</p>
+                </div>`;
+            }
+          } else {
+            explanation = `
+              <div class="tutor-response-box">
+                <div class="tutor-response-header">
+                  <span class="tag-meta">💡 Tutor Response • ${selectedMode.toUpperCase()} MODE</span>
+                  <span class="tag-meta">${window.EDUAI_AI.escapeHtml(lang)}</span>
+                </div>
+                <h4>Doubt Analysis: "${window.EDUAI_AI.escapeHtml(prompt)}"</h4>
+                <p>Connect an API key to receive a custom step-by-step breakdown for this exact question in ${window.EDUAI_AI.escapeHtml(lang)}.</p>
+              </div>`;
+          }
+
+          chatStream.innerHTML = explanation + `
+            <div class="followup-card" style="margin-top: 1.5rem;">
+              <label><strong>Ask a Follow-Up Question:</strong></label>
+              <div style="display: flex; gap: 0.5rem; margin-top: 0.4rem;">
+                <input type="text" class="form-input" id="tutor-followup-input" placeholder="e.g. Can you give me a practice numerical on this?" />
+                <button class="btn-primary btn-small" id="btn-tutor-followup">Send Follow-Up</button>
+              </div>
+            </div>`;
+          attachFollowup();
+        }
+
+        function respondToDoubt(doubtText, isFollowup = false) {
+          const prompt = doubtText || container.querySelector("#tutor-prompt").value.trim();
+          if (!prompt) return;
+
+          const cls = container.querySelector("#tutor-class").value;
+          const subj = container.querySelector("#tutor-subject").value;
+          const lang = container.querySelector("#tutor-lang").value;
+
+          logActivity("AI Personal Tutor", isFollowup ? "Follow-Up" : "Ask Doubt", prompt);
+
+          const modeRules = {
+            concept: "Explain with: 1. Intuition & Definition, 2. Mechanism / Formula, 3. Real-life Example, 4. Common Exam Mistake to Avoid.",
+            beginner: "Explain like teaching a curious beginner using an everyday analogy, zero jargon, short steps.",
+            exam: "Write a crisp CBSE Board Exam Model Answer with clear mark-distribution points (+1 mark each) and underline/bold key terms.",
+            practice: "Explain the concept briefly, then give 2 practice questions (1 MCQ + 1 short answer) with hidden/clear final answers to test understanding.",
+            hint: "Socratic Hint Mode: Do NOT reveal the full answer directly. Give 3 progressive hints guiding the student to figure it out themselves."
+          };
+
+          window.EDUAI_AI.runTool({
+            outputEl: chatStream,
+            loadingText: `Personal Tutor is crafting your ${selectedMode} explanation in ${lang}...`,
+            buildPrompt: () => ({
+              system: `You are EDUAI Personal Tutor for CBSE Class ${cls} ${subj}. Language: ${lang}. ${modeRules[selectedMode] || modeRules.concept}`,
+              prompt: isFollowup && lastContext
+                ? `Previous topic context:\n${lastContext}\n\nStudent's follow-up question: ${prompt}`
+                : `Student's question: ${prompt}`
+            }),
+            onSuccess: (res) => {
+              lastContext = `Q: ${prompt}\nA: ${res.text.slice(0, 1200)}`;
+              chatStream.innerHTML = `
+                <div class="tutor-response-box">
+                  <div class="tutor-response-header">
+                    ${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}
+                    <span class="tag-meta">${selectedMode.toUpperCase()} • ${window.EDUAI_AI.escapeHtml(lang)}</span>
+                  </div>
+                  <div class="ai-rich-body" style="margin-top: 0.8rem;">
+                    ${window.EDUAI_AI.markdownToHtml(res.text)}
+                  </div>
+                </div>
+                <div class="followup-card" style="margin-top: 1.5rem;">
+                  <label><strong>Ask a Follow-Up Question:</strong></label>
+                  <div style="display: flex; gap: 0.5rem; margin-top: 0.4rem;">
+                    <input type="text" class="form-input" id="tutor-followup-input" placeholder="e.g. Give me a practice numerical on this..." />
+                    <button class="btn-primary btn-small" id="btn-tutor-followup">Send Follow-Up</button>
                   </div>
                 </div>
               `;
-            }
-
-            chatStream.innerHTML = explanation + `
-              <div class="followup-card" style="margin-top: 1.5rem;">
-                <label><strong>Ask a Follow-Up Question:</strong></label>
-                <div style="display: flex; gap: 0.5rem; margin-top: 0.4rem;">
-                  <input type="text" class="form-input" id="tutor-followup-input" placeholder="e.g. Can you give me a practice numerical on this?" />
-                  <button class="btn-primary btn-small" id="btn-tutor-followup">Send Follow-Up</button>
-                </div>
-              </div>
-            `;
-
-            container.querySelector("#btn-tutor-followup").addEventListener("click", () => {
-              const fInput = container.querySelector("#tutor-followup-input").value;
-              if (fInput) respondToDoubt(fInput);
-            });
-          }, 350);
+              attachFollowup();
+            },
+            onFallback: () => renderTutorFallback(prompt, lang)
+          });
         }
 
         askBtn.addEventListener("click", () => respondToDoubt());
@@ -676,8 +714,14 @@
               </div>
             </div>
 
-            <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
+            <div class="form-group" style="margin-top: 1rem;">
+              <label>Custom Topic (Optional — uses Live AI when connected):</label>
+              <input type="text" id="quiz-custom-topic" class="form-input" placeholder="e.g. Quadratic Equations, Magnetic Effects of Current, Carbon Compounds..." />
+            </div>
+
+            <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
               <button id="quiz-btn-start" class="btn-primary">🚀 Launch Adaptive Smart Quiz</button>
+              <button id="quiz-btn-bank" class="btn-outline">📦 Use Built-in Question Bank</button>
             </div>
           </div>
 
@@ -685,43 +729,36 @@
         `;
 
         const startBtn = container.querySelector("#quiz-btn-start");
+        const bankBtn = container.querySelector("#quiz-btn-bank");
         const runnerArea = container.querySelector("#quiz-runner-area");
 
-        startBtn.addEventListener("click", () => {
-          const subject = container.querySelector("#quiz-subject").value;
-          const diff = container.querySelector("#quiz-diff").value;
-          const count = parseInt(container.querySelector("#quiz-count").value, 10);
-
-          let bank = (typeof QUIZ_BANK !== 'undefined') ? [...QUIZ_BANK] : [];
-          if (subject !== "All") bank = bank.filter(q => q.subject === subject);
-          if (diff !== "All") bank = bank.filter(q => q.difficulty === diff);
-          if (bank.length === 0) bank = [...QUIZ_BANK];
-
-          const questions = bank.slice(0, count);
-          let currentQ = 0;
+        function startQuizWithQuestions(questions, sourceLabel) {
+          if (!questions || !questions.length) {
+            runnerArea.innerHTML = `<div class="empty-state-box">No questions available for this filter.</div>`;
+            return;
+          }
           let userAnswers = {};
-          let score = 0;
 
           function renderQuestion(idx) {
             const q = questions[idx];
             runnerArea.innerHTML = `
               <div class="quiz-card">
                 <div class="quiz-progress-bar">
-                  <span>Question ${idx + 1} of ${questions.length}</span>
-                  <span class="tag-meta">${q.format} • ${q.difficulty}</span>
+                  <span>Question ${idx + 1} of ${questions.length} ${sourceLabel ? `• ${sourceLabel}` : ''}</span>
+                  <span class="tag-meta">${q.format || 'MCQ'} • ${q.difficulty || 'Board'}</span>
                 </div>
 
-                <h3 class="quiz-qtext">${q.question.replace(/\\n/g, '<br/>')}</h3>
+                <h3 class="quiz-qtext">${window.EDUAI_AI.escapeHtml(q.question).replace(/\\n|\n/g, '<br/>')}</h3>
 
                 <div class="quiz-options-list">
                   ${q.options ? q.options.map((opt, oIdx) => `
                     <button class="quiz-opt-btn ${userAnswers[idx] === oIdx ? 'selected' : ''}" data-idx="${oIdx}">
                       <span class="opt-num">${String.fromCharCode(65 + oIdx)}.</span>
-                      <span>${opt}</span>
+                      <span>${window.EDUAI_AI.escapeHtml(opt)}</span>
                     </button>
                   `).join("") : `
                     <div style="margin-top: 1rem;">
-                      <input type="text" id="quiz-sa-input" class="form-input" placeholder="Type your answer here..." value="${userAnswers[idx] || ''}" />
+                      <input type="text" id="quiz-sa-input" class="form-input" placeholder="Type your answer here..." value="${window.EDUAI_AI.escapeHtml(userAnswers[idx] || '')}" />
                       <button id="btn-save-sa" class="btn-primary btn-small" style="margin-top: 0.5rem;">Save Answer</button>
                     </div>
                   `}
@@ -739,8 +776,7 @@
 
             runnerArea.querySelectorAll(".quiz-opt-btn").forEach(btn => {
               btn.addEventListener("click", () => {
-                const oIdx = parseInt(btn.getAttribute("data-idx"), 10);
-                userAnswers[idx] = oIdx;
+                userAnswers[idx] = parseInt(btn.getAttribute("data-idx"), 10);
                 renderQuestion(idx);
               });
             });
@@ -769,23 +805,37 @@
             let weakConcepts = new Set();
 
             questions.forEach((q, i) => {
-              const isCorrect = (userAnswers[i] === q.correctAnswer) || 
-                (typeof q.correctAnswer === 'string' && String(userAnswers[i]).toLowerCase().includes(q.correctAnswer.toLowerCase()));
+              const isCorrect = (userAnswers[i] === q.correctAnswer) ||
+                (typeof q.correctAnswer === 'string' && String(userAnswers[i] || '').toLowerCase().includes(q.correctAnswer.toLowerCase()));
               if (isCorrect) {
                 correctCount++;
-                strongConcepts.add(q.topic);
+                strongConcepts.add(q.topic || "Core Concept");
               } else {
-                weakConcepts.add(q.topic);
+                weakConcepts.add(q.topic || "Core Concept");
+                if (!state.missedQuestions.some(m => m.question === q.question)) {
+                  state.missedQuestions.unshift({
+                    id: "miss-" + Date.now() + "-" + i,
+                    topic: q.topic || "Core Concept",
+                    question: q.question,
+                    answer: q.options ? q.options[q.correctAnswer] : q.correctAnswer,
+                    explanation: q.explanation || "",
+                    date: new Date().toLocaleDateString()
+                  });
+                }
               }
             });
+
+            if (state.missedQuestions.length > 30) state.missedQuestions.length = 30;
+            safeSet("eduai_missed_questions", state.missedQuestions);
 
             const pct = Math.round((correctCount / questions.length) * 100);
             logActivity("Smart Quiz", "Complete", `Score: ${pct}% (${correctCount}/${questions.length})`);
 
-            // Update stats
             state.quizStats.completed++;
             state.quizStats.avgScore = Math.round((state.quizStats.avgScore + pct) / 2);
-            localStorage.setItem("eduai_quiz_stats", JSON.stringify(state.quizStats));
+            if (strongConcepts.size) state.quizStats.strong = [...new Set([...strongConcepts, ...state.quizStats.strong])].slice(0, 6);
+            if (weakConcepts.size) state.quizStats.weak = [...new Set([...weakConcepts, ...state.quizStats.weak])].slice(0, 6);
+            safeSet("eduai_quiz_stats", state.quizStats);
 
             runnerArea.innerHTML = `
               <div class="quiz-report-card">
@@ -797,8 +847,8 @@
                   <div>
                     <h3>Diagnostic Quiz Assessment Report</h3>
                     <p style="color: #cbd5e1; margin-top: 0.3rem;">
-                      ${pct >= 80 ? '🎉 Excellent mastery! You demonstrated strong retention of key CBSE principles.' : 
-                        pct >= 50 ? '👍 Good foundational understanding. Focus on the weak concepts highlighted below.' : 
+                      ${pct >= 80 ? '🎉 Excellent mastery! You demonstrated strong retention of key CBSE principles.' :
+                        pct >= 50 ? '👍 Good foundational understanding. Focus on the weak concepts highlighted below.' :
                         '⚠️ Needs focused revision. We recommend reviewing the 80/20 core concepts.'}
                     </p>
                   </div>
@@ -807,15 +857,11 @@
                 <div class="concept-breakdown-row" style="margin: 1.5rem 0;">
                   <div class="concept-col concept-strong">
                     <h4>🟢 Strong Concepts Demonstrated:</h4>
-                    <ul>
-                      ${[...strongConcepts].length > 0 ? [...strongConcepts].map(c => `<li>✓ ${c}</li>`).join("") : '<li>Keep practicing to establish strong mastery!</li>'}
-                    </ul>
+                    <ul>${[...strongConcepts].length > 0 ? [...strongConcepts].map(c => `<li>✓ ${window.EDUAI_AI.escapeHtml(c)}</li>`).join("") : '<li>Keep practicing to establish strong mastery!</li>'}</ul>
                   </div>
                   <div class="concept-col concept-weak">
                     <h4>🔴 Concepts Requiring Focused Review:</h4>
-                    <ul>
-                      ${[...weakConcepts].length > 0 ? [...weakConcepts].map(c => `<li>⚠️ ${c} (Recommended for re-test)</li>`).join("") : '<li>No critical learning gaps found in this test set!</li>'}
-                    </ul>
+                    <ul>${[...weakConcepts].length > 0 ? [...weakConcepts].map(c => `<li>⚠️ ${window.EDUAI_AI.escapeHtml(c)}</li>`).join("") : '<li>No critical learning gaps found!</li>'}</ul>
                   </div>
                 </div>
 
@@ -826,17 +872,16 @@
                     return `
                       <div class="review-item ${isCorrect ? 'item-correct' : 'item-incorrect'}">
                         <div class="review-item-header">
-                          <span>Q${i+1}: ${q.topic}</span>
+                          <span>Q${i+1}: ${window.EDUAI_AI.escapeHtml(q.topic || 'Concept')}</span>
                           <span class="${isCorrect ? 'badge-correct' : 'badge-incorrect'}">${isCorrect ? '✓ Correct' : '✗ Incorrect'}</span>
                         </div>
-                        <p style="margin: 0.4rem 0;">${q.question}</p>
+                        <p style="margin: 0.4rem 0;">${window.EDUAI_AI.escapeHtml(q.question)}</p>
                         <p style="font-size: 0.88rem; color: #94a3b8;">
-                          <strong>Your Answer:</strong> ${userAnswers[i] !== undefined ? (q.options ? q.options[userAnswers[i]] : userAnswers[i]) : 'Not Answered'} | 
-                          <strong>Correct Answer:</strong> ${q.options ? q.options[q.correctAnswer] : q.correctAnswer}
+                          <strong>Your Answer:</strong> ${userAnswers[i] !== undefined ? (q.options ? window.EDUAI_AI.escapeHtml(q.options[userAnswers[i]]) : window.EDUAI_AI.escapeHtml(userAnswers[i])) : 'Not Answered'} |
+                          <strong>Correct Answer:</strong> ${q.options ? window.EDUAI_AI.escapeHtml(q.options[q.correctAnswer]) : window.EDUAI_AI.escapeHtml(q.correctAnswer)}
                         </p>
-                        <div class="review-exp"><strong>Explanation:</strong> ${q.explanation}</div>
-                      </div>
-                    `;
+                        <div class="review-exp"><strong>Explanation:</strong> ${window.EDUAI_AI.escapeHtml(q.explanation)}</div>
+                      </div>`;
                   }).join("")}
                 </div>
 
@@ -853,6 +898,45 @@
           }
 
           renderQuestion(0);
+        }
+
+        function launchOfflineBank() {
+          const subject = container.querySelector("#quiz-subject").value;
+          const diff = container.querySelector("#quiz-diff").value;
+          const count = parseInt(container.querySelector("#quiz-count").value, 10);
+          let bank = (typeof QUIZ_BANK !== 'undefined') ? [...QUIZ_BANK] : [];
+          if (subject !== "All") bank = bank.filter(q => q.subject === subject);
+          if (diff !== "All") bank = bank.filter(q => q.difficulty === diff);
+          if (bank.length === 0) bank = [...QUIZ_BANK];
+          startQuizWithQuestions(bank.slice(0, count), "📦 Offline Bank");
+        }
+
+        bankBtn.addEventListener("click", launchOfflineBank);
+
+        startBtn.addEventListener("click", () => {
+          const subject = container.querySelector("#quiz-subject").value;
+          const diff = container.querySelector("#quiz-diff").value;
+          const count = parseInt(container.querySelector("#quiz-count").value, 10);
+          const customTopic = container.querySelector("#quiz-custom-topic").value.trim();
+
+          window.EDUAI_AI.runTool({
+            outputEl: runnerArea,
+            loadingText: `Generating ${count} adaptive CBSE ${customTopic || subject} questions...`,
+            expectJson: true,
+            buildPrompt: () => ({
+              system: "You are a CBSE Class 10 board exam paper setter. Return ONLY valid JSON matching {\"questions\":[{\"topic\":\"string\",\"format\":\"MCQ\",\"difficulty\":\"Easy|Medium|Hard\",\"question\":\"string\",\"options\":[\"optA\",\"optB\",\"optC\",\"optD\"],\"correctAnswer\":0,\"explanation\":\"string\"}]}. correctAnswer must be 0-3 integer.",
+              prompt: `Generate ${count} unique CBSE questions. Subject: ${subject}. Topic focus: ${customTopic || 'CBSE Class 10 core board chapters'}. Difficulty: ${diff}.`
+            }),
+            onSuccess: (res) => {
+              const qs = Array.isArray(res.data) ? res.data : (res.data && res.data.questions);
+              if (!Array.isArray(qs) || !qs.length) {
+                launchOfflineBank();
+                return;
+              }
+              startQuizWithQuestions(qs, `✨ Live AI (${res.provider})`);
+            },
+            onFallback: launchOfflineBank
+          });
         });
       }
     },
@@ -863,12 +947,22 @@
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[4])}
           <div class="tool-form-card">
-            <div class="form-group">
-              <label>Select Sample Board Question to Test:</label>
-              <select id="eval-qselect" class="form-input">
-                <option value="photosynthesis">Explain photosynthesis: balanced equation & 3 events (5 Marks)</option>
-                <option value="respiration_exothermic">Why is respiration considered an exothermic reaction? (2 Marks)</option>
-              </select>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Select Sample Question or Choose Custom:</label>
+                <select id="eval-qselect" class="form-input">
+                  <option value="photosynthesis">Explain photosynthesis: balanced equation & 3 events (5 Marks)</option>
+                  <option value="respiration_exothermic">Why is respiration considered an exothermic reaction? (2 Marks)</option>
+                  <option value="custom">✍️ Custom Board Question (Live AI)</option>
+                </select>
+              </div>
+              <div class="form-group" id="eval-custom-wrap" style="display: none;">
+                <label>Custom Question & Max Marks:</label>
+                <div style="display: flex; gap: 0.4rem;">
+                  <input type="text" id="eval-custom-q" class="form-input" placeholder="e.g. State Ohm's law and draw V-I graph" />
+                  <input type="number" id="eval-custom-marks" class="form-input" value="3" min="1" max="10" style="max-width: 80px;" title="Max Marks" />
+                </div>
+              </div>
             </div>
 
             <div class="form-group" style="margin-top: 1rem;">
@@ -886,86 +980,130 @@
         `;
 
         const qSelect = container.querySelector("#eval-qselect");
+        const customWrap = container.querySelector("#eval-custom-wrap");
         const ansInput = container.querySelector("#eval-student-ans");
         const runBtn = container.querySelector("#eval-btn-run");
         const results = container.querySelector("#eval-results");
+
+        qSelect.addEventListener("change", () => {
+          customWrap.style.display = qSelect.value === "custom" ? "flex" : "none";
+        });
 
         container.querySelector("#eval-load-incomplete").addEventListener("click", () => {
           ansInput.value = "Photosynthesis is the process where plants make food using sunlight and chlorophyll. Plants take water from roots and carbon dioxide from air to produce food and oxygen.";
         });
 
         container.querySelector("#eval-load-perfect").addEventListener("click", () => {
-          const bench = ANSWER_EVAL_BENCHMARKS[qSelect.value];
+          const bench = ANSWER_EVAL_BENCHMARKS[qSelect.value] || ANSWER_EVAL_BENCHMARKS.photosynthesis;
           ansInput.value = bench ? bench.modelAnswer : "";
         });
 
+        function renderEvalReport({ estimatedMarks, maxMarks, matched, missing, modelAnswer, tip, isLive, provider, model }) {
+          const pct = Math.min(100, Math.max(0, (estimatedMarks / maxMarks) * 100));
+          results.innerHTML = `
+            <div class="eval-report-card">
+              <div class="eval-header-row">
+                <div>
+                  <div style="margin-bottom: 0.4rem;">${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}</div>
+                  <h3 style="color: var(--sun-gold);">Estimated Score: ${estimatedMarks} / ${maxMarks} Marks</h3>
+                  <p style="color: #94a3b8; font-size: 0.85rem;">AI-assisted CBSE marking rubric evaluation.</p>
+                </div>
+                <div class="eval-meter">
+                  <div class="eval-fill" style="width: ${pct}%;"></div>
+                </div>
+              </div>
+
+              <div class="eval-details-grid" style="margin: 1.5rem 0;">
+                <div class="eval-col eval-pts">
+                  <h4>✓ Correct Points Identified (${matched.length}):</h4>
+                  <ul>
+                    ${matched.length ? matched.map(k => `<li><span class="chk-green">✓</span> ${window.EDUAI_AI.escapeHtml(k)}</li>`).join("") : `<li>No key rubric points matched yet.</li>`}
+                  </ul>
+                </div>
+
+                <div class="eval-col eval-gaps">
+                  <h4>⚠️ Missing Elements & Marking Points (${missing.length}):</h4>
+                  <ul>
+                    ${missing.length > 0 ?
+                      missing.map(k => `<li><span class="chk-red">✗</span> ${window.EDUAI_AI.escapeHtml(k)}</li>`).join("") :
+                      `<li><span class="chk-green">✓</span> Excellent! No major rubric gaps found.</li>`}
+                  </ul>
+                </div>
+              </div>
+
+              <div class="model-answer-box" style="margin-top: 1.5rem;">
+                <h4>📖 Model Answer & CBSE Recommended Structure:</h4>
+                <p style="line-height: 1.6; margin-top: 0.5rem;">${window.EDUAI_AI.escapeHtml(modelAnswer).replace(/\\n|\n/g, '<br/>')}</p>
+              </div>
+
+              <div class="examiner-tip-box" style="margin-top: 1rem;">
+                <strong>Examiner's Tip:</strong> ${window.EDUAI_AI.escapeHtml(tip || "Underline key scientific terms and include balanced equations or SI units to secure full marks.")}
+              </div>
+            </div>
+          `;
+        }
+
         runBtn.addEventListener("click", () => {
           const key = qSelect.value;
-          const bench = ANSWER_EVAL_BENCHMARKS[key];
-          const text = ansInput.value.trim().toLowerCase();
+          const bench = ANSWER_EVAL_BENCHMARKS[key] || ANSWER_EVAL_BENCHMARKS.photosynthesis;
+          const rawAns = ansInput.value.trim();
 
-          if (!text) {
+          if (!rawAns) {
             results.innerHTML = `<div class="empty-state-box">Please type an answer or click a sample button above.</div>`;
             return;
           }
 
-          results.innerHTML = `<div class="loading-spinner">Comparing against CBSE marking scheme criteria & keywords...</div>`;
-          logActivity("Answer Evaluator", "Evaluate", key);
+          const questionText = key === "custom"
+            ? (container.querySelector("#eval-custom-q").value.trim() || "Custom CBSE Board Question")
+            : qSelect.options[qSelect.selectedIndex].text;
+          const maxMarks = key === "custom"
+            ? Math.max(1, parseInt(container.querySelector("#eval-custom-marks").value || "3", 10))
+            : bench.maxMarks;
 
-          setTimeout(() => {
-            // Keyword check
-            const matchedKeywords = [];
-            const missingKeywords = [];
-            bench.keywords.forEach(kw => {
-              if (text.includes(kw.toLowerCase())) matchedKeywords.push(kw);
-              else missingKeywords.push(kw);
-            });
+          logActivity("Answer Evaluator", "Evaluate", key === "custom" ? questionText : key);
 
-            // Calculate estimated marks
-            const matchRatio = matchedKeywords.length / bench.keywords.length;
-            const estimatedMarks = Math.max(0.5, +(bench.maxMarks * matchRatio).toFixed(1));
-
-            results.innerHTML = `
-              <div class="eval-report-card">
-                <div class="eval-header-row">
-                  <div>
-                    <h3 style="color: var(--sun-gold);">Estimated Score: ${estimatedMarks} / ${bench.maxMarks} Marks</h3>
-                    <p style="color: #94a3b8; font-size: 0.85rem;">Approximate AI-assisted estimate based on CBSE rubric standards.</p>
-                  </div>
-                  <div class="eval-meter">
-                    <div class="eval-fill" style="width: ${(estimatedMarks / bench.maxMarks) * 100}%;"></div>
-                  </div>
-                </div>
-
-                <div class="eval-details-grid" style="margin: 1.5rem 0;">
-                  <div class="eval-col eval-pts">
-                    <h4>✓ Correct Points Identified (${matchedKeywords.length}):</h4>
-                    <ul>
-                      ${matchedKeywords.map(k => `<li><span class="chk-green">✓</span> Contains keyword: <code>${k}</code></li>`).join("")}
-                    </ul>
-                  </div>
-
-                  <div class="eval-col eval-gaps">
-                    <h4>⚠️ Missing Elements & Marking Points (${missingKeywords.length}):</h4>
-                    <ul>
-                      ${missingKeywords.length > 0 ? 
-                        missingKeywords.map(k => `<li><span class="chk-red">✗</span> Missing essential point: <code>${k}</code></li>`).join("") : 
-                        `<li><span class="chk-green">✓</span> Excellent! No major keywords omitted.</li>`}
-                    </ul>
-                  </div>
-                </div>
-
-                <div class="model-answer-box" style="margin-top: 1.5rem;">
-                  <h4>📖 Model Answer & CBSE Recommended Structure:</h4>
-                  <p style="line-height: 1.6; margin-top: 0.5rem;">${bench.modelAnswer.replace(/\\n/g, '<br/>')}</p>
-                </div>
-
-                <div class="examiner-tip-box" style="margin-top: 1rem;">
-                  <strong>Examiner's Tip:</strong> In CBSE Science, always underline key scientific terms (like <em>photolysis</em>, <em>chlorophyll</em>, <em>reduction</em>) and write balanced chemical equations with state symbols to secure full marks.
-                </div>
-              </div>
-            `;
-          }, 400);
+          window.EDUAI_AI.runTool({
+            outputEl: results,
+            loadingText: "Evaluating answer against CBSE step-marking rubric...",
+            expectJson: true,
+            buildPrompt: () => ({
+              system: "You are an official CBSE Board Examiner. Return ONLY valid JSON: {\"estimatedMarks\":number,\"matchedPoints\":[\"string\"],\"missingPoints\":[\"string\"],\"modelAnswer\":\"string\",\"examinerTip\":\"string\"}. Be fair and strict on scientific terms, equations, and units.",
+              prompt: `Question (${maxMarks} Marks): ${questionText}\nStudent Answer:\n${rawAns}`
+            }),
+            onSuccess: (res) => {
+              const d = res.data || {};
+              renderEvalReport({
+                estimatedMarks: typeof d.estimatedMarks === "number" ? Math.min(maxMarks, Math.max(0, d.estimatedMarks)) : 0,
+                maxMarks,
+                matched: Array.isArray(d.matchedPoints) ? d.matchedPoints : [],
+                missing: Array.isArray(d.missingPoints) ? d.missingPoints : [],
+                modelAnswer: d.modelAnswer || bench.modelAnswer,
+                tip: d.examinerTip,
+                isLive: true,
+                provider: res.provider,
+                model: res.model
+              });
+            },
+            onFallback: () => {
+              const lower = rawAns.toLowerCase();
+              const matched = [];
+              const missing = [];
+              bench.keywords.forEach(kw => {
+                if (lower.includes(kw.toLowerCase())) matched.push(`Contains keyword: ${kw}`);
+                else missing.push(`Missing essential point: ${kw}`);
+              });
+              const matchRatio = matched.length / bench.keywords.length;
+              const estimatedMarks = Math.max(0.5, +(bench.maxMarks * matchRatio).toFixed(1));
+              renderEvalReport({
+                estimatedMarks,
+                maxMarks: bench.maxMarks,
+                matched,
+                missing,
+                modelAnswer: bench.modelAnswer,
+                isLive: false
+              });
+            }
+          });
         });
       }
     },
@@ -1026,21 +1164,30 @@
         const outputArea = container.querySelector("#paper-output-area");
 
         genBtn.addEventListener("click", () => {
+          const cls = container.querySelector("#paper-class").value;
           const marks = parseInt(container.querySelector("#paper-marks").value, 10);
-          outputArea.innerHTML = `<div class="loading-spinner">Generating question paper with balanced sections and verifying marks math...</div>`;
-          logActivity("Paper Generator", "Generate", `${marks} Marks Exam`);
+          const diff = container.querySelector("#paper-diff").value;
+          const selectedChapters = [...container.querySelectorAll(".paper-ch-cb:checked")].map(cb => cb.value);
+          const chLabel = selectedChapters.length ? selectedChapters.join(", ") : "CBSE Core Science";
 
-          setTimeout(() => {
+          logActivity("Paper Generator", "Generate", `${marks} Marks Exam (${chLabel})`);
+
+          function renderPaper(paperData, isLive, provider, model) {
+            const sections = paperData.sections || [];
+            const keyItems = paperData.answerKey || [];
             outputArea.innerHTML = `
               <div class="printable-paper">
-                <div class="paper-controls no-print" style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem; justify-content: flex-end;">
-                  <button id="btn-print-paper" class="btn-primary btn-small">🖨️ Print / Save as PDF</button>
-                  <button id="btn-toggle-keys" class="btn-outline btn-small">🔑 Toggle Answer Key & Marking Scheme</button>
+                <div class="paper-controls no-print" style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+                  ${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}
+                  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button id="btn-print-paper" class="btn-primary btn-small">🖨️ Print / Save as PDF</button>
+                    <button id="btn-toggle-keys" class="btn-outline btn-small">🔑 Toggle Answer Key & Marking Scheme</button>
+                  </div>
                 </div>
 
                 <div class="paper-header">
-                  <h3>SAMPLE EXAMINATION QUESTION PAPER</h3>
-                  <h4>CLASS 10 — SCIENCE (THEORY)</h4>
+                  <h3>${window.EDUAI_AI.escapeHtml(paperData.title || "EXAMINATION QUESTION PAPER")}</h3>
+                  <h4>CLASS ${window.EDUAI_AI.escapeHtml(cls)} — ${window.EDUAI_AI.escapeHtml(chLabel)}</h4>
                   <div class="paper-meta-row">
                     <span><strong>Maximum Marks:</strong> ${marks}</span>
                     <span><strong>Time Allowed:</strong> ${marks === 20 ? '45 Minutes' : marks === 40 ? '1.5 Hours' : '3 Hours'}</span>
@@ -1051,92 +1198,30 @@
                   <strong>General Instructions:</strong>
                   <ol>
                     <li>This question paper consists of structured sections according to CBSE blueprint standards.</li>
-                    <li>Section A consists of Objective / MCQs carrying 1 mark each.</li>
-                    <li>Section B consists of Very Short Answer questions carrying 2 marks each.</li>
-                    <li>Section C consists of Short Answer questions carrying 3 marks each.</li>
-                    <li>Section D consists of Long Answer questions carrying 5 marks each.</li>
-                    <li>All questions are compulsory. Internal choice is provided in certain sections.</li>
+                    <li>All questions are compulsory. Marks are indicated against each question.</li>
                   </ol>
                 </div>
 
-                <div class="paper-section">
-                  <div class="sec-title">SECTION A (Objective Questions — 1 Mark Each)</div>
-                  <div class="q-row">
-                    <span class="q-num">1.</span>
-                    <div class="q-content">
-                      <p>Which of the following is an example of an exothermic reaction?</p>
-                      <p>(A) Respiration &nbsp;&nbsp; (B) Photosynthesis &nbsp;&nbsp; (C) Decomposition of ferrous sulphate &nbsp;&nbsp; (D) Dissolution of ammonium chloride in water</p>
-                    </div>
-                    <span class="q-marks">[1]</span>
+                ${sections.map(sec => `
+                  <div class="paper-section">
+                    <div class="sec-title">${window.EDUAI_AI.escapeHtml(sec.title)}</div>
+                    ${(sec.questions || []).map(q => `
+                      <div class="q-row">
+                        <span class="q-num">${window.EDUAI_AI.escapeHtml(String(q.num))}.</span>
+                        <div class="q-content">
+                          <p>${window.EDUAI_AI.escapeHtml(q.text).replace(/\n/g, '<br/>')}</p>
+                          ${q.options ? `<p>${q.options.map((o, idx) => `(${String.fromCharCode(65 + idx)}) ${window.EDUAI_AI.escapeHtml(o)}`).join(" &nbsp;&nbsp; ")}</p>` : ''}
+                        </div>
+                        <span class="q-marks">[${q.marks}]</span>
+                      </div>
+                    `).join("")}
                   </div>
-                  <div class="q-row">
-                    <span class="q-num">2.</span>
-                    <div class="q-content">
-                      <p>A convex lens forms a real image of the same size as the object. The object must be located at:</p>
-                      <p>(A) Focus F &nbsp;&nbsp; (B) 2F &nbsp;&nbsp; (C) Optical Centre &nbsp;&nbsp; (D) Infinity</p>
-                    </div>
-                    <span class="q-marks">[1]</span>
-                  </div>
-                </div>
+                `).join("")}
 
-                <div class="paper-section">
-                  <div class="sec-title">SECTION B (Very Short Answer — 2 Marks Each)</div>
-                  <div class="q-row">
-                    <span class="q-num">3.</span>
-                    <div class="q-content">
-                      <p>Why is food packaging flushed with nitrogen gas? Explain with the help of a relevant concept.</p>
-                    </div>
-                    <span class="q-marks">[2]</span>
-                  </div>
-                  <div class="q-row">
-                    <span class="q-num">4.</span>
-                    <div class="q-content">
-                      <p>A doctor prescribes a lens with power -2.0 D. Find the focal length and identify whether the lens is converging or diverging.</p>
-                    </div>
-                    <span class="q-marks">[2]</span>
-                  </div>
-                </div>
-
-                <div class="paper-section">
-                  <div class="sec-title">SECTION C (Short Answer / Numericals — 3 Marks Each)</div>
-                  <div class="q-row">
-                    <span class="q-num">5.</span>
-                    <div class="q-content">
-                      <p>An object 4 cm in height is placed 25 cm in front of a concave mirror of focal length 15 cm. Find the image distance, nature, and height of the image.</p>
-                    </div>
-                    <span class="q-marks">[3]</span>
-                  </div>
-                  <div class="q-row">
-                    <span class="q-num">6.</span>
-                    <div class="q-content">
-                      <p>State the role of Hydrochloric acid, Pepsin, and Mucus in human digestion.</p>
-                    </div>
-                    <span class="q-marks">[3]</span>
-                  </div>
-                </div>
-
-                <div class="paper-section">
-                  <div class="sec-title">SECTION D (Long Answer — 5 Marks Each)</div>
-                  <div class="q-row">
-                    <span class="q-num">7.</span>
-                    <div class="q-content">
-                      <p>(a) Why is double circulation necessary in human beings?<br/>(b) Differentiate between arteries and veins.<br/>(c) What happens if platelets are absent in blood?</p>
-                    </div>
-                    <span class="q-marks">[5]</span>
-                  </div>
-                </div>
-
-                <!-- Teacher Marking Scheme (Initially Hidden) -->
                 <div id="paper-marking-scheme" class="marking-scheme-box hidden no-print" style="margin-top: 2rem;">
                   <h4>🔑 Official Teacher Marking Scheme & Answer Key</h4>
                   <ul style="margin-top: 0.5rem; line-height: 1.6;">
-                    <li><strong>Q1:</strong> (A) Respiration [1 Mark]</li>
-                    <li><strong>Q2:</strong> (B) At 2F [1 Mark]</li>
-                    <li><strong>Q3:</strong> Slows down oxidation of fats and oils (rancidity) by displacing oxygen (+1). Nitrogen is chemically inert (+1) [2 Marks]</li>
-                    <li><strong>Q4:</strong> f = 1/P = 1/(-2.0) = -0.5 m = -50 cm (+1). Negative power denotes Concave / Diverging lens (+1) [2 Marks]</li>
-                    <li><strong>Q5:</strong> 1/v = 1/f - 1/u => v = -37.5 cm (+1.5). m = -v/u = -1.5, h' = -6 cm, Real & Inverted (+1.5) [3 Marks]</li>
-                    <li><strong>Q6:</strong> HCl activates pepsin & kills germs (+1); Pepsin digests protein (+1); Mucus protects stomach wall (+1) [3 Marks]</li>
-                    <li><strong>Q7:</strong> (a) Separates oxygenated/deoxygenated blood to maintain constant high energy for homeothermy (+2); (b) Arteries thick walled without valves, veins thin with valves (+2); (c) Continuous fatal bleeding due to lack of clotting (+1) [5 Marks]</li>
+                    ${keyItems.map(k => `<li><strong>Q${window.EDUAI_AI.escapeHtml(String(k.num))}:</strong> ${window.EDUAI_AI.escapeHtml(k.answer)}</li>`).join("")}
                   </ul>
                 </div>
               </div>
@@ -1144,10 +1229,63 @@
 
             outputArea.querySelector("#btn-print-paper").addEventListener("click", () => window.print());
             outputArea.querySelector("#btn-toggle-keys").addEventListener("click", () => {
-              const ms = outputArea.querySelector("#paper-marking-scheme");
-              ms.classList.toggle("hidden");
+              outputArea.querySelector("#paper-marking-scheme").classList.toggle("hidden");
             });
-          }, 350);
+          }
+
+          const fallbackPaper = {
+            title: "SAMPLE EXAMINATION QUESTION PAPER",
+            sections: [
+              {
+                title: "SECTION A (Objective Questions — 1 Mark Each)",
+                questions: [
+                  { num: 1, marks: 1, text: "Which of the following is an example of an exothermic reaction?", options: ["Respiration", "Photosynthesis", "Decomposition of ferrous sulphate", "Dissolution of ammonium chloride in water"] },
+                  { num: 2, marks: 1, text: "A convex lens forms a real image of the same size as the object. The object must be located at:", options: ["Focus F", "2F", "Optical Centre", "Infinity"] }
+                ]
+              },
+              {
+                title: "SECTION B (Very Short Answer — 2 Marks Each)",
+                questions: [
+                  { num: 3, marks: 2, text: "Why is food packaging flushed with nitrogen gas? Explain with the help of a relevant concept." },
+                  { num: 4, marks: 2, text: "A doctor prescribes a lens with power -2.0 D. Find the focal length and identify whether the lens is converging or diverging." }
+                ]
+              },
+              {
+                title: "SECTION C (Short Answer / Numericals — 3 Marks Each)",
+                questions: [
+                  { num: 5, marks: 3, text: "An object 4 cm in height is placed 25 cm in front of a concave mirror of focal length 15 cm. Find the image distance, nature, and height of the image." },
+                  { num: 6, marks: 3, text: "State the role of Hydrochloric acid, Pepsin, and Mucus in human digestion." }
+                ]
+              },
+              {
+                title: "SECTION D (Long Answer — 5 Marks Each)",
+                questions: [
+                  { num: 7, marks: 5, text: "(a) Why is double circulation necessary in human beings?\n(b) Differentiate between arteries and veins.\n(c) What happens if platelets are absent in blood?" }
+                ]
+              }
+            ],
+            answerKey: [
+              { num: 1, answer: "(A) Respiration [1 Mark]" },
+              { num: 2, answer: "(B) At 2F [1 Mark]" },
+              { num: 3, answer: "Slows down oxidation of fats/oils (rancidity) by displacing oxygen (+1). Nitrogen is unreactive (+1) [2 Marks]" },
+              { num: 4, answer: "f = 1/P = -0.5 m = -50 cm (+1). Negative power = Concave / Diverging lens (+1) [2 Marks]" },
+              { num: 5, answer: "1/v = 1/f - 1/u => v = -37.5 cm (+1.5). h' = -6 cm, Real & Inverted (+1.5) [3 Marks]" },
+              { num: 6, answer: "HCl activates pepsin & kills germs (+1); Pepsin digests protein (+1); Mucus protects stomach wall (+1) [3 Marks]" },
+              { num: 7, answer: "(a) Separates O2/CO2 blood for high energy (+2); (b) Arteries thick/no valves, veins thin/valves (+2); (c) No blood clotting (+1) [5 Marks]" }
+            ]
+          };
+
+          window.EDUAI_AI.runTool({
+            outputEl: outputArea,
+            loadingText: `Generating ${marks}-mark CBSE exam paper for ${chLabel}...`,
+            expectJson: true,
+            buildPrompt: () => ({
+              system: "You are a CBSE exam setter. Return ONLY valid JSON: {\"title\":\"string\",\"sections\":[{\"title\":\"string\",\"questions\":[{\"num\":1,\"marks\":1,\"text\":\"string\",\"options\":[\"A\",\"B\",\"C\",\"D\"]}]}],\"answerKey\":[{\"num\":1,\"answer\":\"string\"}]}. Omit 'options' for subjective questions. Ensure sum of question marks equals requested Total Marks.",
+              prompt: `Create a Class ${cls} CBSE exam paper. Total Marks: ${marks}. Difficulty: ${diff}. Chapters: ${chLabel}.`
+            }),
+            onSuccess: (res) => renderPaper(res.data, true, res.provider, res.model),
+            onFallback: () => renderPaper(fallbackPaper, false)
+          });
         });
       }
     },
@@ -1177,6 +1315,10 @@
                 </select>
               </div>
             </div>
+            <div class="form-group" style="margin-top: 0.85rem;">
+              <label>Or Enter Any Custom Chapter / Topic (Live AI):</label>
+              <input type="text" id="notes-custom" class="form-input" placeholder="e.g. Carbon and its Compounds, Quadratic Equations, Electricity..." />
+            </div>
             <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
               <button id="notes-btn-gen" class="btn-primary">📖 Synthesize Smart Revision Notes</button>
             </div>
@@ -1191,67 +1333,60 @@
         genBtn.addEventListener("click", () => {
           const chId = container.querySelector("#notes-ch").value;
           const fmt = container.querySelector("#notes-fmt").value;
+          const customTopic = container.querySelector("#notes-custom").value.trim();
           const ch = chapters.find(c => c.id === chId) || chapters[0];
+          const title = customTopic || ch.name;
 
-          out.innerHTML = `<div class="loading-spinner">Synthesizing ${fmt} notes for ${ch.name}...</div>`;
-          logActivity("Smart Notes", "Generate", `${ch.name} (${fmt})`);
+          logActivity("Smart Notes", "Generate", `${title} (${fmt})`);
 
-          setTimeout(() => {
+          function renderNotesHtml(bodyHtml, isLive, provider, model) {
             out.innerHTML = `
               <div class="notes-card">
                 <div class="notes-header">
                   <div>
-                    <h3>${ch.name} — ${fmt.toUpperCase()} NOTES</h3>
-                    <p style="color: #94a3b8; font-size: 0.85rem;">CBSE Class 10 ${ch.subject} • Structured Pedagogical Digest</p>
+                    <div style="margin-bottom:0.4rem;">${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}</div>
+                    <h3>${window.EDUAI_AI.escapeHtml(title)} — ${fmt.toUpperCase()} NOTES</h3>
+                    <p style="color: #94a3b8; font-size: 0.85rem;">CBSE Class 10 • Structured Pedagogical Digest</p>
                   </div>
                   <button id="btn-print-notes" class="btn-outline btn-small">🖨️ Print Notes</button>
                 </div>
-
-                <div class="notes-body" style="margin-top: 1.5rem; line-height: 1.65;">
-                  ${fmt === "quick" ? `
-                    <h4>📌 Key Chapter Summary:</h4>
-                    <ul>
-                      <li><strong>Chemical Equations:</strong> Must be balanced according to the Law of Conservation of Mass (total mass reactants = total mass products).</li>
-                      <li><strong>Types of Reactions:</strong> Combination (A+B→AB), Decomposition (Thermal, Electrolytic, Photolytic), Displacement (Zn+CuSO₄), Double Displacement (Precipitation), Redox.</li>
-                      <li><strong>Oxidation:</strong> Gain of oxygen or loss of hydrogen. <strong>Reduction:</strong> Loss of oxygen or gain of hydrogen.</li>
-                      <li><strong>Everyday Effects:</strong> Corrosion of metals (iron rusting requires O₂ and H₂O); Rancidity of food fats prevented by nitrogen flushing.</li>
-                    </ul>
-                  ` : fmt === "definitions" ? `
-                    <h4>📚 Essential Terminology & Definitions:</h4>
-                    <div class="def-block">
-                      <strong>1. Exothermic Reaction:</strong> A chemical reaction accompanied by the liberation of heat energy (e.g. cellular respiration, burning of natural gas).
-                    </div>
-                    <div class="def-block" style="margin-top: 0.6rem;">
-                      <strong>2. Precipitation Reaction:</strong> Any reaction that produces an insoluble solid precipitate by the exchange of ions between aqueous reactants.
-                    </div>
-                    <div class="def-block" style="margin-top: 0.6rem;">
-                      <strong>3. Rancidity:</strong> Aerial oxidation of unsaturated fats and oils leading to foul odor and taste changes.
-                    </div>
-                  ` : fmt === "formulas" ? `
-                    <h4>🧮 Important Equations & Formulas:</h4>
-                    <div class="def-block">
-                      <code>3Fe(s) + 4H₂O(g) → Fe₃O₄(s) + 4H₂(g)</code> (Steam reaction)
-                    </div>
-                    <div class="def-block" style="margin-top: 0.5rem;">
-                      <code>2FeSO₄(s) --[Heat]--> Fe₂O₃(s) + SO₂(g) + SO₃(g)</code> (Thermal decomposition)
-                    </div>
-                    <div class="def-block" style="margin-top: 0.5rem;">
-                      <code>C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + Energy</code> (Respiration)
-                    </div>
-                  ` : `
-                    <h4>⚡ Last-Minute Exam High-Yield Points:</h4>
-                    <ul>
-                      <li>🔥 <strong>Hot Question:</strong> Why is quicklime slaking exothermic? (Releases heat with hissing sound to form Ca(OH)₂).</li>
-                      <li>⚠️ <strong>Common Exam Trap:</strong> Do not balance equations by altering subscripts! Only alter stoichiometric coefficients.</li>
-                      <li>⭐ <strong>Observation Tip:</strong> Heating lead nitrate releases brown fumes of NO₂ gas and leaves yellow PbO residue.</li>
-                    </ul>
-                  `}
+                <div class="notes-body ai-rich-body" style="margin-top: 1.5rem; line-height: 1.65;">
+                  ${bodyHtml}
                 </div>
               </div>
             `;
-
             out.querySelector("#btn-print-notes").addEventListener("click", () => window.print());
-          }, 350);
+          }
+
+          const fallbackHtml = fmt === "quick" ? `
+            <h4>📌 Key Chapter Summary:</h4>
+            <ul>
+              <li><strong>Chemical Equations:</strong> Must be balanced according to the Law of Conservation of Mass.</li>
+              <li><strong>Types of Reactions:</strong> Combination, Decomposition (Thermal/Electrolytic/Photolytic), Displacement, Double Displacement, Redox.</li>
+              <li><strong>Oxidation & Reduction:</strong> Gain/loss of oxygen or hydrogen.</li>
+            </ul>` : fmt === "definitions" ? `
+            <h4>📚 Essential Terminology & Definitions:</h4>
+            <div class="def-block"><strong>1. Exothermic Reaction:</strong> Liberates heat energy (e.g., respiration).</div>
+            <div class="def-block" style="margin-top:0.6rem;"><strong>2. Precipitation Reaction:</strong> Forms an insoluble solid precipitate via ion exchange.</div>` : fmt === "formulas" ? `
+            <h4>🧮 Important Equations & Formulas:</h4>
+            <div class="def-block"><code>3Fe(s) + 4H₂O(g) → Fe₃O₄(s) + 4H₂(g)</code></div>
+            <div class="def-block" style="margin-top:0.5rem;"><code>C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + Energy</code></div>` : `
+            <h4>⚡ Last-Minute Exam High-Yield Points:</h4>
+            <ul>
+              <li>🔥 Never balance equations by altering subscripts! Only change coefficients.</li>
+              <li>⭐ Heating lead nitrate releases brown NO₂ fumes and yellow PbO residue.</li>
+            </ul>`;
+
+          window.EDUAI_AI.runTool({
+            outputEl: out,
+            loadingText: `Synthesizing ${fmt} notes for ${title}...`,
+            buildPrompt: () => ({
+              system: "You are an expert CBSE Class 10 academic note-maker. Create crisp, high-yield, structured revision notes using markdown headings, bullet points, equations, and common board exam traps.",
+              prompt: `Generate ${fmt} style CBSE Class 10 notes for topic/chapter: "${title}".`
+            }),
+            onSuccess: (res) => renderNotesHtml(window.EDUAI_AI.markdownToHtml(res.text), true, res.provider, res.model),
+            onFallback: () => renderNotesHtml(fallbackHtml, false)
+          });
         });
       }
     },
@@ -1273,6 +1408,12 @@
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[7])}
           <div class="tool-form-card" style="text-align: center;">
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+              <input type="text" id="fc-ai-topic" class="form-input" style="flex:1; min-width:200px;" placeholder="Enter any topic to generate 5 AI flashcards (e.g. Ohm's Law, Acids & Bases)..." />
+              <button id="fc-btn-ai-gen" class="btn-primary btn-small">✨ Generate AI Deck</button>
+            </div>
+            <div id="fc-ai-status" style="margin-bottom: 0.8rem;"></div>
+
             <div class="flashcard-status-row">
               <span class="status-pill status-red">🔴 Need Revision: <span id="fc-count-need">${state.flashcardProgress.revision}</span></span>
               <span class="status-pill status-yellow">🟡 Learning: <span id="fc-count-learn">${state.flashcardProgress.learning}</span></span>
@@ -1315,6 +1456,36 @@
           back.classList.add("hidden");
           container.querySelector("#fc-qtext").textContent = cards[curIdx].q;
           container.querySelector("#fc-atext").textContent = cards[curIdx].a;
+        }
+
+        const fcAiBtn = container.querySelector("#fc-btn-ai-gen");
+        const fcAiStatus = container.querySelector("#fc-ai-status");
+        if (fcAiBtn) {
+          fcAiBtn.addEventListener("click", () => {
+            const topic = container.querySelector("#fc-ai-topic").value.trim() || "CBSE Class 10 Science";
+            window.EDUAI_AI.runTool({
+              outputEl: fcAiStatus,
+              loadingText: `Creating 5 active-recall flashcards on "${topic}"...`,
+              expectJson: true,
+              buildPrompt: () => ({
+                system: "Return ONLY valid JSON: {\"cards\":[{\"q\":\"short question\",\"a\":\"crisp CBSE answer\"}]}. Generate 5 high-yield board flashcards.",
+                prompt: `Create 5 active-recall flashcards for CBSE Class 10 topic: ${topic}`
+              }),
+              onSuccess: (res) => {
+                const newCards = res.data && Array.isArray(res.data.cards) ? res.data.cards : [];
+                if (newCards.length) {
+                  cards.length = 0;
+                  newCards.forEach(c => cards.push({ q: c.q, a: c.a, cat: "learning" }));
+                  curIdx = 0;
+                  updateCard();
+                  fcAiStatus.innerHTML = `<div class="reattempt-success">✨ Loaded ${newCards.length} Live AI flashcards for "${window.EDUAI_AI.escapeHtml(topic)}"!</div>`;
+                }
+              },
+              onFallback: () => {
+                fcAiStatus.innerHTML = `<div class="examiner-tip-box">Showing built-in CBSE deck (Connect an API key to generate custom decks for any topic).</div>`;
+              }
+            });
+          });
         }
 
         function toggleFlip() {
@@ -1374,18 +1545,52 @@
                 </select>
               </div>
               <div class="form-group">
-                <label>Keyword Search:</label>
-                <input type="text" id="form-search" class="form-input" placeholder="e.g. lens, mirror, magnification, power, snell..." />
+                <label>Keyword Search (or ask AI for any formula):</label>
+                <div style="display: flex; gap: 0.4rem;">
+                  <input type="text" id="form-search" class="form-input" placeholder="e.g. lens, mirror, ohm, quadratic, magnification..." />
+                  <button id="form-btn-ai" class="btn-primary btn-small" title="Lookup any formula with Live AI">✨ Ask AI</button>
+                </div>
               </div>
             </div>
           </div>
 
+          <div id="form-ai-result" class="tool-results-area"></div>
           <div id="form-list" class="tool-results-area"></div>
         `;
 
         const chSel = container.querySelector("#form-ch");
         const sInput = container.querySelector("#form-search");
+        const aiFormulaBtn = container.querySelector("#form-btn-ai");
+        const aiFormulaRes = container.querySelector("#form-ai-result");
         const list = container.querySelector("#form-list");
+
+        function askAiFormula(qText) {
+          const query = (qText || sInput.value).trim();
+          if (!query) return;
+          window.EDUAI_AI.runTool({
+            outputEl: aiFormulaRes,
+            loadingText: `Looking up formula, SI units, conditions & example for "${query}"...`,
+            buildPrompt: () => ({
+              system: "You are a CBSE Class 10 Physics/Math/Chemistry formula reference. Show: 1. Exact Formula, 2. Symbol Meanings & SI Units, 3. Conditions/Sign Rules, 4. One Worked CBSE Numerical Example.",
+              prompt: `Explain the formula for: ${query}`
+            }),
+            onSuccess: (res) => {
+              aiFormulaRes.innerHTML = `
+                <div class="formula-card" style="margin-bottom: 1rem;">
+                  <div class="formula-header">
+                    <h4>Formula Guide: ${window.EDUAI_AI.escapeHtml(query)}</h4>
+                    ${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}
+                  </div>
+                  <div class="ai-rich-body" style="margin-top:0.6rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div>
+                </div>`;
+            },
+            onFallback: () => {
+              aiFormulaRes.innerHTML = `<div class="examiner-tip-box" style="margin-bottom:1rem;">Connect an API key to look up any formula outside the built-in Optics/Chemistry database.</div>`;
+            }
+          });
+        }
+
+        aiFormulaBtn.addEventListener("click", () => askAiFormula());
 
         function filterFormulas() {
           const ch = chSel.value;
@@ -1401,7 +1606,12 @@
           });
 
           if (filtered.length === 0) {
-            list.innerHTML = `<div class="empty-state-box">No formulas matching your search query.</div>`;
+            list.innerHTML = `
+              <div class="empty-state-box">
+                <p>No local formula card matched "<strong>${window.EDUAI_AI.escapeHtml(q)}</strong>".</p>
+                <button id="btn-empty-ai-formula" class="btn-primary btn-small" style="margin-top:0.6rem;">✨ Ask Live AI for "${window.EDUAI_AI.escapeHtml(q)}"</button>
+              </div>`;
+            list.querySelector("#btn-empty-ai-formula").addEventListener("click", () => askAiFormula(q));
             return;
           }
 
@@ -1459,10 +1669,13 @@
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[9])}
           <div class="tool-form-card">
-            <p style="color: #cbd5e1; margin-bottom: 1rem;">
-              The Weakness Detector analyzes recent quiz attempts, identifying whether mistakes stem from 
-              <strong>conceptual misunderstandings</strong> or <strong>careless errors</strong>, without publicly comparing or ranking students.
+            <p style="color: #cbd5e1; margin-bottom: 0.8rem;">
+              Analyzes your quiz stats, recent mistakes, or any topic you struggle with to separate <strong>conceptual misunderstandings</strong> from <strong>careless exam errors</strong>.
             </p>
+            <div class="form-group" style="margin-bottom: 0.9rem;">
+              <label>Optional: Paste a mistake or topic you often lose marks on:</label>
+              <input type="text" id="detector-notes" class="form-input" placeholder="e.g. I keep getting signs wrong in concave mirror numericals and forget units..." />
+            </div>
             <button id="btn-run-detector" class="btn-primary">🎯 Analyze My Learning Profile</button>
           </div>
 
@@ -1473,10 +1686,10 @@
         const res = container.querySelector("#detector-results");
 
         runBtn.addEventListener("click", () => {
-          res.innerHTML = `<div class="loading-spinner">Analyzing diagnostic errors across chapter topic logs...</div>`;
-          logActivity("Weakness Detector", "Run Analysis", "Profile Diagnostic");
+          const userNote = container.querySelector("#detector-notes").value.trim();
+          logActivity("Weakness Detector", "Run Analysis", userNote || "Profile Diagnostic");
 
-          setTimeout(() => {
+          function renderFallbackWeakness() {
             res.innerHTML = `
               <div class="weakness-report-card">
                 <div class="weakness-header">
@@ -1491,10 +1704,10 @@
                       <span class="badge-incorrect">High Priority</span>
                     </div>
                     <p style="margin: 0.4rem 0; font-size: 0.92rem;">
-                      <strong>Diagnostic Evidence:</strong> Consistently substituting object distance <code>u</code> as positive instead of negative in lens numericals.
+                      <strong>Diagnostic Evidence:</strong> Substituting object distance <code>u</code> as positive instead of negative in lens numericals.
                     </p>
                     <p class="gap-prescription">
-                      <strong>Prescription:</strong> Review Cartesian coordinate origin rules. In Cartesian convention, light travels left to right; any distance measured opposite to incident ray direction is ALWAYS negative.
+                      <strong>Prescription:</strong> In Cartesian convention, object distance measured opposite to incident ray direction is ALWAYS negative.
                     </p>
                   </div>
 
@@ -1504,10 +1717,10 @@
                       <span class="badge-correct">Medium Priority</span>
                     </div>
                     <p style="margin: 0.4rem 0; font-size: 0.92rem;">
-                      <strong>Diagnostic Evidence:</strong> Correctly identifying formula <code>P = 1/f</code>, but forgetting to convert focal length from cm into metres before computing dioptres.
+                      <strong>Diagnostic Evidence:</strong> Forgetting to convert focal length from cm into metres before computing dioptres.
                     </p>
                     <p class="gap-prescription">
-                      <strong>Prescription:</strong> Use the safety formula <code>P = 100 / f(in cm)</code> directly when focal length is provided in centimeters.
+                      <strong>Prescription:</strong> Use <code>P = 100 / f(in cm)</code> directly when focal length is in cm.
                     </p>
                   </div>
                 </div>
@@ -1515,12 +1728,32 @@
                 <div class="strength-box" style="margin-top: 1.5rem;">
                   <h4>🟢 Confirmed Strong Mastery Topics:</h4>
                   <p style="font-size: 0.9rem; color: #cbd5e1; margin-top: 0.3rem;">
-                    Balancing Chemical Equations (100% accuracy) • Exothermic Respiration Pathway (100% accuracy) • Decomposition Reaction Observations.
+                    ${state.quizStats.strong.join(" • ")}
                   </p>
                 </div>
               </div>
             `;
-          }, 350);
+          }
+
+          window.EDUAI_AI.runTool({
+            outputEl: res,
+            loadingText: "Diagnosing conceptual gaps vs careless mistakes...",
+            buildPrompt: () => ({
+              system: "You are an academic diagnostic coach for CBSE Class 10. Separate mistakes into Conceptual Misunderstandings vs Careless Exam Errors, and give an actionable 3-step prescription.",
+              prompt: `Student profile:\n- Quizzes completed: ${state.quizStats.completed}, Avg Score: ${state.quizStats.avgScore}%\n- Strong topics: ${state.quizStats.strong.join(", ")}\n- Weak topics: ${state.quizStats.weak.join(", ")}\n- Student's own notes/mistakes: ${userNote || "None specified"}`
+            }),
+            onSuccess: (aiRes) => {
+              res.innerHTML = `
+                <div class="weakness-report-card">
+                  <div class="weakness-header">
+                    <h3>🎯 Personalized Learning Diagnosis</h3>
+                    ${window.EDUAI_AI.modeBadgeHtml(true, aiRes.provider, aiRes.model)}
+                  </div>
+                  <div class="ai-rich-body" style="margin-top: 1rem;">${window.EDUAI_AI.markdownToHtml(aiRes.text)}</div>
+                </div>`;
+            },
+            onFallback: renderFallbackWeakness
+          });
         });
       }
     },
@@ -1622,7 +1855,7 @@
                         <strong>Target:</strong> ${d.practiceTask}
                       </div>
                       <label class="day-cb-row" style="margin-top: 0.6rem; display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem;">
-                        <input type="checkbox" class="day-complete-cb" />
+                        <input type="checkbox" class="day-complete-cb" data-key="${ch.id}-day-${d.day}" ${state.planProgress[`${ch.id}-day-${d.day}`] ? 'checked' : ''} />
                         <span>Mark Day Completed</span>
                       </label>
                     </div>
@@ -1631,6 +1864,12 @@
               </div>
             `;
 
+            res.querySelectorAll(".day-complete-cb").forEach(cb => {
+              cb.addEventListener("change", () => {
+                state.planProgress[cb.getAttribute("data-key")] = cb.checked;
+                safeSet("eduai_plan_checks", state.planProgress);
+              });
+            });
             res.querySelector("#btn-print-plan").addEventListener("click", () => window.print());
           }, 350);
         });
@@ -1665,55 +1904,61 @@
           const q = text || dInput.value.trim();
           if (!q) return;
 
-          res.innerHTML = `<div class="loading-spinner">Resolving problem, isolating underlying theorems and identifying common pitfalls...</div>`;
           logActivity("Doubt Solver", "Solve", q);
 
-          setTimeout(() => {
+          function renderFallbackDoubt() {
             res.innerHTML = `
               <div class="solution-card">
                 <div class="sol-header">
                   <h3>Step-by-Step Academic Solution</h3>
                   <span class="tag-meta">Structured CBSE Methodology</span>
                 </div>
-
                 <div class="sol-steps-list" style="margin: 1.5rem 0;">
                   <div class="sol-step">
                     <h4>1. Question Interpretation</h4>
-                    <p>We are given an optical numerical problem involving reflection by a spherical concave mirror. We must calculate the image distance <code>v</code> and deduce the image's nature.</p>
+                    <p>Optical numerical problem involving reflection by a spherical concave mirror. Calculate image distance <code>v</code> and deduce image nature.</p>
                   </div>
-
                   <div class="sol-step" style="margin-top: 1rem;">
                     <h4>2. Governing Law & Formula</h4>
-                    <p>Mirror Formula: <code>1/f = 1/v + 1/u</code>.</p>
-                    <p>Magnification Formula: <code>m = -v/u</code>.</p>
+                    <p>Mirror Formula: <code>1/f = 1/v + 1/u</code> • Magnification: <code>m = -v/u</code>.</p>
                   </div>
-
                   <div class="sol-step" style="margin-top: 1rem;">
                     <h4>3. Step-by-Step Calculation</h4>
                     <ol style="margin-left: 1.2rem; line-height: 1.6;">
-                      <li>Apply Cartesian sign convention: Focal length of concave mirror <code>f = -15 cm</code>; Object distance <code>u = -20 cm</code>.</li>
-                      <li>Rearrange formula: <code>1/v = 1/f - 1/u = 1/(-15) - 1/(-20) = -1/15 + 1/20</code>.</li>
-                      <li>Common denominator of 15 and 20 is 60: <code>(-4 + 3) / 60 = -1/60</code>.</li>
-                      <li>Therefore, image distance <code>v = -60 cm</code>.</li>
+                      <li>Cartesian signs: <code>f = -15 cm</code>, <code>u = -20 cm</code>.</li>
+                      <li><code>1/v = 1/(-15) - 1/(-20) = -1/15 + 1/20 = -1/60</code>.</li>
+                      <li>Therefore <code>v = -60 cm</code>.</li>
                     </ol>
                   </div>
-
                   <div class="sol-step final-answer-box" style="margin-top: 1.2rem;">
                     <h4>🎯 Final Answer:</h4>
-                    <p>The image is formed <strong>60 cm in front of the mirror</strong> (v = -60 cm). Since v is negative, the image is <strong>Real and Inverted</strong>.</p>
-                  </div>
-
-                  <div class="sol-step pitfall-box" style="margin-top: 1.2rem;">
-                    <h4>⚠️ Common Pitfalls to Avoid:</h4>
-                    <ul>
-                      <li>Never forget to write the negative sign for <code>u</code>. In mirrors and lenses, object distance is always negative.</li>
-                      <li>Do not omit the unit (cm). CBSE examiners deduct 0.5 marks for missing physical units.</li>
-                    </ul>
+                    <p>Image formed <strong>60 cm in front of the mirror</strong> (Real and Inverted).</p>
                   </div>
                 </div>
               </div>
             `;
-          }, 350);
+          }
+
+          window.EDUAI_AI.runTool({
+            outputEl: res,
+            loadingText: "Resolving doubt step-by-step with formula checks & pitfalls...",
+            buildPrompt: () => ({
+              system: "You are a CBSE Class 10 Doubt Solver. Format every solution cleanly with headings: 1. Question Interpretation, 2. Governing Law & Formula, 3. Step-by-Step Calculation/Reasoning, 4. Final Answer (with units), 5. Common Pitfalls to Avoid.",
+              prompt: q
+            }),
+            onSuccess: (aiRes) => {
+              res.innerHTML = `
+                <div class="solution-card">
+                  <div class="sol-header">
+                    <h3>Step-by-Step Academic Solution</h3>
+                    ${window.EDUAI_AI.modeBadgeHtml(true, aiRes.provider, aiRes.model)}
+                  </div>
+                  <div class="ai-rich-body" style="margin-top: 1.2rem;">${window.EDUAI_AI.markdownToHtml(aiRes.text)}</div>
+                </div>
+              `;
+            },
+            onFallback: renderFallbackDoubt
+          });
         }
 
         sBtn.addEventListener("click", () => solveDoubt());
@@ -1736,18 +1981,29 @@
           <div class="tool-form-card" style="text-align: center;">
             <div class="voice-status-indicator" id="voice-status">
               <span class="mic-icon" id="mic-icon">🎙️</span>
-              <p id="voice-status-text">Microphone Ready. Click to speak your question.</p>
+              <p id="voice-status-text">Microphone Ready. Speak or type your question below.</p>
             </div>
 
-            <div style="margin: 1.5rem 0; display: flex; gap: 0.5rem; justify-content: center;">
+            <div style="margin: 1rem auto 0; max-width: 600px; display:flex; gap:0.5rem; justify-content:center; align-items:center; flex-wrap:wrap;">
+              <label for="voice-lang-select" style="font-size:0.84rem; color:#cbd5e1;">Speech Language:</label>
+              <select id="voice-lang-select" class="form-input" style="max-width:220px;">
+                <option value="en-IN" selected>English / Hinglish (India)</option>
+                <option value="hi-IN">Hindi (हिन्दी भारत)</option>
+              </select>
+            </div>
+
+            <div style="margin: 1.2rem 0; display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
               <button id="btn-start-speech" class="btn-primary">🎙️ Start Speaking</button>
-              <button id="btn-stop-speech" class="btn-outline">⏹️ Stop & Solve</button>
+              <button id="btn-stop-speech" class="btn-outline">⏹️ Stop &amp; Solve</button>
               <button id="btn-voice-demo" class="btn-outline">⚡ Simulate Voice Query</button>
             </div>
 
             <div class="form-group" style="text-align: left; max-width: 600px; margin: auto;">
-              <label>Transcribed Speech Text:</label>
-              <input type="text" id="voice-transcript" class="form-input" placeholder="Your speech will appear here..." />
+              <label>Transcribed / Typed Question (Press Enter to Solve &amp; Speak):</label>
+              <div style="display:flex; gap:0.5rem;">
+                <input type="text" id="voice-transcript" class="form-input" placeholder="Speak into mic or type any question here..." />
+                <button id="btn-voice-solve" class="btn-primary btn-small">🔊 Solve</button>
+              </div>
             </div>
           </div>
 
@@ -1756,7 +2012,9 @@
 
         const startBtn = container.querySelector("#btn-start-speech");
         const stopBtn = container.querySelector("#btn-stop-speech");
+        const solveBtn = container.querySelector("#btn-voice-solve");
         const demoBtn = container.querySelector("#btn-voice-demo");
+        const langSelect = container.querySelector("#voice-lang-select");
         const statusText = container.querySelector("#voice-status-text");
         const transcript = container.querySelector("#voice-transcript");
         const out = container.querySelector("#voice-output");
@@ -1767,7 +2025,11 @@
           recognition = new SpeechRec();
           recognition.continuous = false;
           recognition.interimResults = true;
-          recognition.lang = 'en-IN';
+          recognition.lang = langSelect.value;
+
+          langSelect.addEventListener("change", () => {
+            if (recognition) recognition.lang = langSelect.value;
+          });
 
           recognition.onstart = () => {
             statusText.textContent = "Listening... Speak your question clearly into your microphone.";
@@ -1778,24 +2040,41 @@
             transcript.value = text;
           };
           recognition.onend = () => {
-            statusText.textContent = "Speech captured! Click Stop & Solve to hear the tutor explanation.";
+            statusText.style.color = "";
+            if (transcript.value.trim()) {
+              statusText.textContent = "Speech captured! Solving and speaking answer...";
+              processVoiceQuery(transcript.value.trim());
+            } else {
+              statusText.textContent = "No speech detected. Type a question or click Simulate Voice Query.";
+            }
           };
-          recognition.onerror = (e) => {
-            statusText.textContent = "Mic access error or unpermitted. Type your query or click Simulate Voice Query.";
+          recognition.onerror = () => {
+            statusText.textContent = "Mic blocked or unavailable (requires HTTPS/localhost & mic permission). Type your question or click Simulate.";
           };
         }
 
         startBtn.addEventListener("click", () => {
           if (recognition) {
-            try { recognition.start(); } catch(e){}
+            recognition.lang = langSelect.value;
+            try { recognition.start(); } catch (e) {}
           } else {
-            statusText.textContent = "Speech recognition unavailable in this browser. Use simulation button below.";
+            statusText.textContent = "Speech recognition unsupported in this browser. Type your question below or click Simulate.";
           }
         });
 
         stopBtn.addEventListener("click", () => {
-          if (recognition) recognition.stop();
-          processVoiceQuery(transcript.value);
+          if (recognition) {
+            try { recognition.stop(); } catch (e) {}
+          }
+          processVoiceQuery(transcript.value.trim());
+        });
+
+        solveBtn.addEventListener("click", () => processVoiceQuery(transcript.value.trim()));
+        transcript.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            processVoiceQuery(transcript.value.trim());
+          }
         });
 
         demoBtn.addEventListener("click", () => {
@@ -1804,23 +2083,27 @@
         });
 
         function processVoiceQuery(text) {
-          if (!text) return;
-          out.innerHTML = `<div class="loading-spinner">Voice AI is synthesizing explanation and generating speech...</div>`;
+          if (!text) {
+            out.innerHTML = `<div class="empty-state-box">Speak into the mic or type a question above first!</div>`;
+            return;
+          }
           logActivity("Voice AI Tutor", "Voice Query", text);
 
-          setTimeout(() => {
-            const spokenText = "Iron is more reactive than copper. It displaces copper from copper sulphate solution to form green iron sulphate. Copper deposits as a brown layer on the iron nail.";
-
+          function renderVoiceResult(spokenText, equationLine, isLive, provider, model) {
             out.innerHTML = `
               <div class="voice-response-card">
                 <div class="voice-res-header">
-                  <h3>🔊 Spoken Explanation</h3>
-                  <button id="btn-replay-audio" class="btn-small btn-primary">▶️ Replay Audio</button>
+                  <div>
+                    ${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}
+                    <h3 style="margin-top:0.35rem;">🔊 Spoken Explanation</h3>
+                  </div>
+                  <div style="display:flex; gap:0.4rem;">
+                    <button id="btn-replay-audio" class="btn-small btn-primary">▶️ Replay</button>
+                    <button id="btn-stop-audio" class="btn-small btn-outline">⏹️ Mute</button>
+                  </div>
                 </div>
-                <p style="font-size: 1.1rem; line-height: 1.6; margin: 1rem 0;">${spokenText}</p>
-                <div class="reaction-box">
-                  <code>Fe(s) + CuSO₄(aq) [Blue] → FeSO₄(aq) [Green] + Cu(s) [Brown deposit]</code>
-                </div>
+                <p style="font-size: 1.08rem; line-height: 1.6; margin: 1rem 0;">${window.EDUAI_AI.escapeHtml(spokenText)}</p>
+                ${equationLine ? `<div class="reaction-box"><code>${window.EDUAI_AI.escapeHtml(equationLine)}</code></div>` : ''}
               </div>
             `;
 
@@ -1828,14 +2111,36 @@
               if ('speechSynthesis' in window) {
                 window.speechSynthesis.cancel();
                 const utter = new SpeechSynthesisUtterance(spokenText);
-                utter.rate = 0.95;
+                utter.rate = 0.96;
                 window.speechSynthesis.speak(utter);
               }
             }
 
             speak();
             out.querySelector("#btn-replay-audio").addEventListener("click", speak);
-          }, 400);
+            out.querySelector("#btn-stop-audio").addEventListener("click", () => {
+              if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            });
+          }
+
+          window.EDUAI_AI.runTool({
+            outputEl: out,
+            loadingText: "Voice AI is formulating spoken answer...",
+            expectJson: true,
+            buildPrompt: () => ({
+              system: "Return ONLY valid JSON: {\"spokenExplanation\":\"clear 3-5 sentence explanation suitable for reading aloud without markdown symbols\",\"keyFormulaOrSummary\":\"optional one-line formula or key takeaway\"}.",
+              prompt: `Student asked by voice: ${text}`
+            }),
+            onSuccess: (res) => {
+              const d = res.data || {};
+              renderVoiceResult(d.spokenExplanation || res.text, d.keyFormulaOrSummary || "", true, res.provider, res.model);
+            },
+            onFallback: () => renderVoiceResult(
+              "Iron is more reactive than copper. It displaces copper from copper sulphate solution to form green iron sulphate, while brown copper deposits on the iron nail.",
+              "Fe(s) + CuSO₄(aq) [Blue] → FeSO₄(aq) [Green] + Cu(s) [Brown deposit]",
+              false
+            )
+          });
         }
       }
     },
@@ -1847,81 +2152,165 @@
           ${renderToolHeader(MODULE_DIRECTORY[13])}
           <div class="tool-form-card">
             <div class="form-group">
-              <label>Select Sample Examination Diagram or Upload Photo:</label>
+              <label>Upload Question / Diagram Photo OR Select Sample:</label>
               <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.8rem;">
-                <button class="btn-outline btn-small img-sample-btn" data-type="lens">Sample: Convex Lens Ray Diagram</button>
+                <button class="btn-outline btn-small img-sample-btn active" data-type="lens">Sample: Convex Lens Ray Diagram</button>
                 <button class="btn-outline btn-small img-sample-btn" data-type="tube">Sample: Boiling Tube FeSO4 Heating</button>
                 <button class="btn-outline btn-small img-sample-btn" data-type="heart">Sample: Human Heart Blood Flow</button>
               </div>
-              <input type="file" id="img-upload-input" class="form-input" accept="image/*" />
+              <input type="file" id="img-upload-input" class="form-input" accept="image/*" capture="environment" />
+              <p style="font-size:0.78rem; color:#94a3b8; margin-top:0.35rem;">Tip: On phone you can snap a camera photo, or on PC paste a screenshot with <kbd>Ctrl+V</kbd>.</p>
+              <div id="img-upload-preview" style="margin-top: 0.7rem;"></div>
             </div>
-            <button id="btn-analyze-img" class="btn-primary" style="margin-top: 0.5rem;">📷 Scan & Solve Diagram</button>
+            <div class="form-group" style="margin-top: 0.7rem;">
+              <label>Optional Question / Instruction about Image:</label>
+              <input type="text" id="img-prompt-note" class="form-input" placeholder="e.g. Solve Question 3 from this photo, or label this diagram..." />
+            </div>
+            <button id="btn-analyze-img" class="btn-primary" style="margin-top: 0.8rem;">📷 Scan & Solve Image / Diagram</button>
           </div>
 
           <div id="img-output-area" class="tool-results-area"></div>
         `;
 
         const analyzeBtn = container.querySelector("#btn-analyze-img");
+        const uploadInput = container.querySelector("#img-upload-input");
+        const previewBox = container.querySelector("#img-upload-preview");
         const out = container.querySelector("#img-output-area");
         let activeType = "lens";
+        let uploadedImage = null;
 
         container.querySelectorAll(".img-sample-btn").forEach(btn => {
           btn.addEventListener("click", () => {
             container.querySelectorAll(".img-sample-btn").forEach(b => b.classList.remove("active"));
             btn.classList.add("active");
             activeType = btn.getAttribute("data-type");
+            uploadedImage = null;
+            previewBox.innerHTML = "";
+            uploadInput.value = "";
           });
         });
 
-        analyzeBtn.addEventListener("click", () => {
-          out.innerHTML = `
-            <div class="scanning-animation-card">
-              <div class="laser-scanner"></div>
-              <p>Scanning diagram geometry, extracting optical vectors and reading chemical equations...</p>
-            </div>
-          `;
-          logActivity("Image Solver", "Scan Diagram", activeType);
+        function loadImageFile(file) {
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = String(reader.result || "");
+            const parts = dataUrl.split(",");
+            uploadedImage = {
+              base64: parts[1] || "",
+              mimeType: file.type || "image/jpeg",
+              dataUrl,
+              name: file.name || "pasted-screenshot.png"
+            };
+            container.querySelectorAll(".img-sample-btn").forEach(b => b.classList.remove("active"));
+            previewBox.innerHTML = `
+              <div style="display:flex; align-items:center; gap:0.8rem; flex-wrap:wrap; background:rgba(0,0,0,0.25); padding:0.6rem; border-radius:8px;">
+                <img src="${dataUrl}" alt="Uploaded preview" style="max-height:110px; max-width:160px; border-radius:6px; border:1px solid rgba(255,255,255,0.25);" />
+                <span style="font-size:0.85rem; color:var(--mat-grid);">✓ Loaded: ${window.EDUAI_AI.escapeHtml(uploadedImage.name)} (Ready for Vision AI)</span>
+              </div>
+            `;
+          };
+          reader.readAsDataURL(file);
+        }
 
-          setTimeout(() => {
-            if (activeType === "lens") {
-              out.innerHTML = `
-                <div class="img-sol-card">
-                  <div class="img-preview-box">
-                    <div class="diagram-symbol">🔍 [Convex Lens Ray Diagram Detected: Object placed at 2F₁]</div>
-                  </div>
-                  <h3>Optical Diagram Interpretation & Resolution</h3>
-                  <div class="diag-details" style="margin-top: 1rem; line-height: 1.6;">
-                    <p><strong>1. Detected Features:</strong> Convex lens with object perpendicular to principal axis at distance <code>u = -2F</code>.</p>
-                    <p><strong>2. Ray Tracing:</strong> Ray 1 travels parallel to principal axis and refracts through F₂ on right. Ray 2 passes straight through optical center O without deviation.</p>
-                    <p><strong>3. Intersection:</strong> Rays intersect exactly at <code>2F₂</code> on the opposite side.</p>
-                    <p><strong>4. Image Characteristics:</strong> <strong>Real, Inverted, Same Size (Magnification m = -1)</strong>.</p>
-                  </div>
-                </div>
-              `;
-            } else if (activeType === "tube") {
-              out.innerHTML = `
-                <div class="img-sol-card">
-                  <div class="diagram-symbol">🧪 [Chemical Apparatus: Dry Boiling Tube with Burner & Crystals]</div>
-                  <h3>Thermal Decomposition Diagram Analysis</h3>
-                  <p style="margin-top: 0.8rem; line-height: 1.6;">
-                    <strong>Reaction:</strong> <code>2FeSO₄(s) --[Heat]--> Fe₂O₃(s) + SO₂(g) + SO₃(g)</code>.<br/>
-                    <strong>Visual Observations:</strong> Green crystalline ferrous sulphate loses water of crystallization, then turns into reddish-brown solid ferric oxide. Pungent smelling sulphur gases evolve.
-                  </p>
-                </div>
-              `;
-            } else {
-              out.innerHTML = `
-                <div class="img-sol-card">
-                  <div class="diagram-symbol">❤️ [Anatomical Diagram: 4-Chambered Human Heart Circulation]</div>
-                  <h3>Heart Flow Diagram Breakdown</h3>
-                  <p style="margin-top: 0.8rem; line-height: 1.6;">
-                    <strong>Path of Oxygenated Blood:</strong> Lungs → Pulmonary Vein → Left Atrium → Left Ventricle → Aorta → Body Tissues.<br/>
-                    <strong>Path of Deoxygenated Blood:</strong> Body Tissues → Vena Cava → Right Atrium → Right Ventricle → Pulmonary Artery → Lungs.
-                  </p>
-                </div>
-              `;
+        uploadInput.addEventListener("change", (e) => {
+          loadImageFile(e.target.files && e.target.files[0]);
+        });
+
+        container.addEventListener("paste", (e) => {
+          const items = e.clipboardData && e.clipboardData.items;
+          if (!items) return;
+          for (const item of items) {
+            if (item.type && item.type.startsWith("image/")) {
+              loadImageFile(item.getAsFile());
+              break;
             }
-          }, 500);
+          }
+        });
+
+        function renderSampleDiag() {
+          if (activeType === "lens") {
+            out.innerHTML = `
+              <div class="img-sol-card">
+                <div class="img-preview-box"><div class="diagram-symbol">🔍 [Convex Lens Ray Diagram: Object at 2F₁]</div></div>
+                <h3>Optical Diagram Interpretation & Resolution</h3>
+                <div class="diag-details" style="margin-top: 1rem; line-height: 1.6;">
+                  <p><strong>1. Detected Features:</strong> Convex lens with object at <code>u = -2F</code>.</p>
+                  <p><strong>2. Image Characteristics:</strong> Formed at <code>2F₂</code>, <strong>Real, Inverted, Same Size (m = -1)</strong>.</p>
+                </div>
+              </div>`;
+          } else if (activeType === "tube") {
+            out.innerHTML = `
+              <div class="img-sol-card">
+                <div class="diagram-symbol">🧪 [Chemical Apparatus: Dry Boiling Tube FeSO₄ Heating]</div>
+                <h3>Thermal Decomposition Diagram Analysis</h3>
+                <p style="margin-top: 0.8rem; line-height: 1.6;">
+                  <strong>Reaction:</strong> <code>2FeSO₄(s) --[Heat]--> Fe₂O₃(s) + SO₂(g) + SO₃(g)</code>.<br/>
+                  Green crystals turn white, then reddish-brown ferric oxide with pungent SO₂/SO₃ gases.
+                </p>
+              </div>`;
+          } else {
+            out.innerHTML = `
+              <div class="img-sol-card">
+                <div class="diagram-symbol">❤️ [Anatomical Diagram: 4-Chambered Human Heart]</div>
+                <h3>Heart Flow Diagram Breakdown</h3>
+                <p style="margin-top: 0.8rem; line-height: 1.6;">
+                  <strong>Oxygenated:</strong> Lungs → Pulmonary Vein → Left Atrium → Left Ventricle → Aorta.<br/>
+                  <strong>Deoxygenated:</strong> Body → Vena Cava → Right Atrium → Right Ventricle → Pulmonary Artery → Lungs.
+                </p>
+              </div>`;
+          }
+        }
+
+        analyzeBtn.addEventListener("click", () => {
+          const note = container.querySelector("#img-prompt-note").value.trim();
+          logActivity("Image Solver", "Scan Diagram", uploadedImage ? uploadedImage.name : activeType);
+
+          if (uploadedImage) {
+            window.EDUAI_AI.runTool({
+              outputEl: out,
+              loadingText: "Reading uploaded photo with Vision AI and solving step-by-step...",
+              buildPrompt: () => ({
+                system: "You are an expert CBSE tutor with Vision OCR. Read the question/diagram from the uploaded image accurately, transcribe key values, and solve it step by step with formulas, units, and final answer.",
+                prompt: note || "Extract the question or diagram from this image and solve/explain it clearly step-by-step for a CBSE student.",
+                imageBase64: uploadedImage.base64,
+                imageMimeType: uploadedImage.mimeType
+              }),
+              onSuccess: (res) => {
+                out.innerHTML = `
+                  <div class="img-sol-card">
+                    <div style="margin-bottom:0.6rem;">${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}</div>
+                    <h3>📷 Vision AI Solution (${window.EDUAI_AI.escapeHtml(uploadedImage.name)})</h3>
+                    <div class="ai-rich-body" style="margin-top:0.8rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div>
+                  </div>`;
+              },
+              onFallback: () => {
+                out.innerHTML = `
+                  <div class="img-sol-card">
+                    <h4>📷 Uploaded Photo Ready: ${window.EDUAI_AI.escapeHtml(uploadedImage.name)}</h4>
+                    <p style="margin-top:0.5rem;">Connect a <strong>Google Gemini (Free)</strong> or <strong>OpenAI</strong> API key to scan and solve your uploaded photo using live Vision AI.</p>
+                  </div>`;
+              }
+            });
+          } else {
+            window.EDUAI_AI.runTool({
+              outputEl: out,
+              loadingText: `Analyzing ${activeType} CBSE diagram...`,
+              buildPrompt: () => ({
+                system: "You are a CBSE Class 10 Science diagram specialist. Provide labeling guidance, mechanism, and board exam points.",
+                prompt: `Explain the standard CBSE Class 10 diagram: "${activeType === 'lens' ? 'Convex Lens Ray Diagram with object at 2F1' : activeType === 'tube' ? 'Heating Ferrous Sulphate crystals in a dry boiling tube' : 'Human Heart Double Circulation diagram'}". ${note}`
+              }),
+              onSuccess: (res) => {
+                out.innerHTML = `
+                  <div class="img-sol-card">
+                    <div style="margin-bottom:0.6rem;">${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}</div>
+                    <h3>Diagram Interpretation & Exam Breakdown</h3>
+                    <div class="ai-rich-body" style="margin-top:0.8rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div>
+                  </div>`;
+              },
+              onFallback: renderSampleDiag
+            });
+          }
         });
       }
     },
@@ -1929,20 +2318,42 @@
     // ── Tool 15: PDF Intelligence ───────────────────────────────────────────
     15: {
       render(container) {
+        const BUILTIN_DOCS = {
+          ch1: {
+            title: "NCERT Class 10 Science — Ch 1: Chemical Reactions and Equations",
+            text: "Section 1.1: Whenever a chemical change occurs, a chemical reaction has taken place. Observations: (1) Change in state, (2) Change in colour, (3) Evolution of a gas, (4) Change in temperature. Magnesium ribbon burns with a dazzling white flame forming white MgO powder (Combination Reaction). Heating ferrous sulphate crystals (FeSO4.7H2O) loses water and decomposes into brown Fe2O3 + SO2 + SO3 gases (Thermal Decomposition). Silver chloride turns grey in sunlight: 2AgCl -> 2Ag + Cl2 (Photolytic Decomposition). Respiration is exothermic: C6H12O6 + 6O2 -> 6CO2 + 6H2O + Energy. Oxidation is gain of O2 or loss of H2; Reduction is loss of O2 or gain of H2. Rancidity of fats/oils is prevented by antioxidants or flushing chips packets with nitrogen gas."
+          },
+          ch10: {
+            title: "NCERT Class 10 Science — Ch 10: Light – Reflection and Refraction",
+            text: "Section 10.1-10.3: Laws of reflection: Angle of incidence equals angle of reflection. Concave mirror converges parallel rays at Principal Focus F; used in torches, searchlights, vehicle headlights, shaving mirrors, and by dentists. Convex mirror always forms virtual, erect, diminished image with wider field of view; used as rear-view wing mirrors. Mirror formula: 1/f = 1/v + 1/u; Magnification m = -v/u. Snell's law of refraction: sin(i)/sin(r) = constant (refractive index n21). Lens formula: 1/f = 1/v - 1/u; Power of a lens P = 1/f (in metres), SI unit Dioptre (D). Convex lens has positive power; concave lens has negative power."
+          }
+        };
+
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[14])}
           <div class="tool-form-card">
-            <div class="form-group">
-              <label>Select Sample NCERT Document Chapter:</label>
-              <select id="pdf-doc-select" class="form-input">
-                <option value="ch1" selected>NCERT Class 10 Science — Chapter 1: Chemical Reactions and Equations.pdf</option>
-                <option value="ch10">NCERT Class 10 Science — Chapter 10: Light – Reflection and Refraction.pdf</option>
-              </select>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Select Built-in NCERT Chapter Extract:</label>
+                <select id="pdf-doc-select" class="form-input">
+                  <option value="ch1" selected>NCERT Class 10 — Ch 1: Chemical Reactions</option>
+                  <option value="ch10">NCERT Class 10 — Ch 10: Light Reflection & Refraction</option>
+                  <option value="custom">📄 Use Uploaded File / Pasted Notes Below</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Upload Text / Markdown / Simple PDF File:</label>
+                <input type="file" id="pdf-file-upload" class="form-input" accept=".txt,.md,.pdf" />
+              </div>
+            </div>
+            <div class="form-group" id="pdf-custom-box" style="margin-top:0.8rem;">
+              <label>Document Context (Auto-filled on upload, or paste textbook notes):</label>
+              <textarea id="pdf-custom-text" class="form-input" rows="3" placeholder="Paste any chapter text or upload a .txt / .pdf file above..."></textarea>
             </div>
             <div class="form-group" style="margin-top: 0.8rem;">
-              <label>Ask a Question About the Document:</label>
+              <label>Ask a Question Grounded in This Document:</label>
               <div style="display: flex; gap: 0.5rem;">
-                <input type="text" id="pdf-qinput" class="form-input" placeholder="e.g. What is the definition of a decomposition reaction on page 8?" value="What are the main observations indicating a chemical reaction took place?" />
+                <input type="text" id="pdf-qinput" class="form-input" placeholder="e.g. What are the main observations indicating a chemical reaction took place?" value="What are the main observations indicating a chemical reaction took place?" />
                 <button id="btn-query-pdf" class="btn-primary">Query Document</button>
               </div>
             </div>
@@ -1951,37 +2362,74 @@
           <div id="pdf-results" class="tool-results-area"></div>
         `;
 
+        const docSel = container.querySelector("#pdf-doc-select");
+        const fileInput = container.querySelector("#pdf-file-upload");
+        const customText = container.querySelector("#pdf-custom-text");
         const qBtn = container.querySelector("#btn-query-pdf");
         const res = container.querySelector("#pdf-results");
 
+        fileInput.addEventListener("change", async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          docSel.value = "custom";
+          if (file.name.toLowerCase().endsWith(".pdf")) {
+            const buf = await file.arrayBuffer();
+            const raw = new TextDecoder("latin1").decode(buf);
+            const matches = raw.match(/\(([^()\\]{3,120})\)/g) || [];
+            const extracted = matches.map(m => m.slice(1, -1)).join(" ").replace(/\s+/g, " ").trim();
+            customText.value = extracted.length > 40
+              ? extracted.slice(0, 12000)
+              : `[PDF "${file.name}" uses compressed/scanned streams. Please paste the chapter text directly here for accurate AI grounding.]`;
+          } else {
+            customText.value = (await file.text()).slice(0, 12000);
+          }
+        });
+
         qBtn.addEventListener("click", () => {
           const q = container.querySelector("#pdf-qinput").value.trim();
-          res.innerHTML = `<div class="loading-spinner">Searching document text, locating page citations and matching excerpts...</div>`;
+          if (!q) return;
+          const docKey = docSel.value;
+          const docObj = docKey === "custom"
+            ? { title: "Uploaded / Custom Study Document", text: customText.value.trim() }
+            : BUILTIN_DOCS[docKey];
+
+          if (!docObj.text) {
+            res.innerHTML = `<div class="empty-state-box">Please paste document text or select an NCERT extract above.</div>`;
+            return;
+          }
+
           logActivity("PDF Intelligence", "Query Document", q);
 
-          setTimeout(() => {
-            res.innerHTML = `
-              <div class="pdf-citation-card">
-                <div class="pdf-header">
-                  <span class="tag-meta">📄 NCERT Science Class 10 • Chapter 1 (Page 2, Section 1.1)</span>
-                  <span class="tag-verified">Direct Citation</span>
-                </div>
-                <h4>Document Grounded Answer:</h4>
-                <p style="line-height: 1.6; margin: 0.8rem 0;">
-                  According to <strong>NCERT Page 2, Section 1.1</strong>, any of the following four observations helps us determine whether a chemical reaction has taken place:
-                </p>
-                <div class="citation-excerpt">
-                  "1. Change in state.<br/>
-                   2. Change in colour.<br/>
-                   3. Evolution of a gas.<br/>
-                   4. Change in temperature."
-                </div>
-                <p style="font-size: 0.85rem; color: #94a3b8; margin-top: 0.8rem;">
-                  Source Text: NCERT Official Textbook for Class 10, Publication Division, Ministry of Education, Govt. of India.
-                </p>
-              </div>
-            `;
-          }, 350);
+          window.EDUAI_AI.runTool({
+            outputEl: res,
+            loadingText: "Searching document text and grounding citations...",
+            buildPrompt: () => ({
+              system: "You are a strict document-grounded QA assistant. Answer the user's question ONLY using facts present in the provided Document Text, quoting short exact phrases. If the document does not contain the answer, clearly state that it is not found in the uploaded text.",
+              prompt: `Document (${docObj.title}):\n${docObj.text}\n\nQuestion: ${q}`
+            }),
+            onSuccess: (aiRes) => {
+              res.innerHTML = `
+                <div class="pdf-citation-card">
+                  <div class="pdf-header">
+                    <span class="tag-meta">📄 ${window.EDUAI_AI.escapeHtml(docObj.title)}</span>
+                    ${window.EDUAI_AI.modeBadgeHtml(true, aiRes.provider, aiRes.model)}
+                  </div>
+                  <h4>Document Grounded Answer:</h4>
+                  <div class="ai-rich-body" style="margin-top:0.8rem;">${window.EDUAI_AI.markdownToHtml(aiRes.text)}</div>
+                </div>`;
+            },
+            onFallback: () => {
+              res.innerHTML = `
+                <div class="pdf-citation-card">
+                  <div class="pdf-header">
+                    <span class="tag-meta">📄 ${window.EDUAI_AI.escapeHtml(docObj.title)}</span>
+                    <span class="tag-verified">Direct Citation</span>
+                  </div>
+                  <h4>Document Grounded Extract:</h4>
+                  <div class="citation-excerpt" style="margin-top:0.8rem;">${window.EDUAI_AI.escapeHtml(docObj.text)}</div>
+                </div>`;
+            }
+          });
         });
       }
     },
@@ -1992,11 +2440,15 @@
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[15])}
           <div class="tool-form-card">
-            <label>Select Concept to View in Multilingual Explanation:</label>
+            <label>Select Preset or Enter Any Concept:</label>
             <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap;">
-              <button class="btn-outline btn-small multi-btn active" data-concept="redox">Redox Reactions</button>
-              <button class="btn-outline btn-small multi-btn" data-concept="circulation">Double Circulation</button>
-              <button class="btn-outline btn-small multi-btn" data-concept="refraction">Snell's Law of Refraction</button>
+              <button class="btn-outline btn-small multi-btn active" data-concept="Redox Reactions">Redox Reactions</button>
+              <button class="btn-outline btn-small multi-btn" data-concept="Double Circulation">Double Circulation</button>
+              <button class="btn-outline btn-small multi-btn" data-concept="Snell's Law of Refraction">Snell's Law of Refraction</button>
+            </div>
+            <div style="display: flex; gap: 0.5rem; margin-top: 0.8rem;">
+              <input type="text" id="multi-custom-input" class="form-input" placeholder="Or enter any topic (e.g. Ohm's Law, Saponification, Photosynthesis)..." />
+              <button id="multi-btn-gen" class="btn-primary">Translate & Explain</button>
             </div>
           </div>
 
@@ -2005,63 +2457,58 @@
 
         const out = container.querySelector("#multi-output");
 
-        function showMultilingual(concept) {
-          logActivity("Multilingual Assistant", "Switch Language View", concept);
-
-          if (concept === "redox") {
-            out.innerHTML = `
-              <div class="multi-card">
-                <div class="multi-tabs">
-                  <button class="m-tab active" data-tab="tab-hinglish">Hinglish (Natural Student Blend)</button>
-                  <button class="m-tab" data-tab="tab-hindi">Hindi (शुद्ध एवं सरल हिंदी)</button>
-                  <button class="m-tab" data-tab="tab-english">English (Standard Academic)</button>
-                </div>
-
-                <div id="tab-hinglish" class="m-content">
-                  <h4>💡 Redox Reaction (Hinglish):</h4>
-                  <p>Redox reaction ka matlab hai jisme <strong>Oxidation aur Reduction dono saath-saath hote hain</strong>.</p>
-                  <ul>
-                    <li><strong>Oxidation:</strong> Jab koi substance oxygen gain karta hai ya hydrogen lose karta hai.</li>
-                    <li><strong>Reduction:</strong> Jab koi substance oxygen lose karta hai ya hydrogen gain karta hai.</li>
-                  </ul>
-                  <p><em>Example:</em> <code>CuO + H₂ → Cu + H₂O</code>. Yahan CuO se oxygen nikal gaya (Reduction), aur H₂ ne oxygen le liya (Oxidation)!</p>
-                </div>
-
-                <div id="tab-hindi" class="m-content hidden">
-                  <h4>💡 उपचयन एवं अपचयन (रेडॉक्स अभिक्रियाएँ):</h4>
-                  <p>वह रासायनिक अभिक्रिया जिसमें <strong>एक अभिकारक का उपचयन (ऑक्सीकरण) तथा दूसरे अभिकारक का अपचयन एक ही समय पर होता है</strong>, उसे रेडॉक्स अभिक्रिया कहते हैं।</p>
-                  <ul>
-                    <li><strong>उपचयन (Oxidation):</strong> किसी पदार्थ में ऑक्सीजन की वृद्धि या हाइड्रोजन का ह्रास।</li>
-                    <li><strong>अपचयन (Reduction):</strong> किसी पदार्थ में ऑक्सीजन का ह्रास या हाइड्रोजन की वृद्धि।</li>
-                  </ul>
-                </div>
-
-                <div id="tab-english" class="m-content hidden">
-                  <h4>💡 Oxidation and Reduction (Redox):</h4>
-                  <p>A chemical reaction in which one reactant undergoes oxidation while the other undergoes reduction simultaneously is termed a <strong>Redox Reaction</strong>.</p>
-                  <ul>
-                    <li><strong>Oxidation:</strong> Gain of oxygen or loss of hydrogen.</li>
-                    <li><strong>Reduction:</strong> Loss of oxygen or gain of hydrogen.</li>
-                  </ul>
-                </div>
+        function renderMultiTabs({ hinglish, hindi, english, isLive, provider, model }) {
+          out.innerHTML = `
+            <div class="multi-card">
+              <div style="margin-bottom:0.6rem;">${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}</div>
+              <div class="multi-tabs">
+                <button class="m-tab active" data-tab="tab-hinglish">Hinglish (Natural Blend)</button>
+                <button class="m-tab" data-tab="tab-hindi">Hindi (सरल हिंदी)</button>
+                <button class="m-tab" data-tab="tab-english">English (Academic)</button>
               </div>
-            `;
-          } else {
-            out.innerHTML = `
-              <div class="multi-card">
-                <h4>Multilingual View for ${concept}</h4>
-                <p>Concept translation preserves exact scientific meaning while providing accessible mother-tongue framing.</p>
-              </div>
-            `;
-          }
-
+              <div id="tab-hinglish" class="m-content ai-rich-body">${hinglish}</div>
+              <div id="tab-hindi" class="m-content hidden ai-rich-body">${hindi}</div>
+              <div id="tab-english" class="m-content hidden ai-rich-body">${english}</div>
+            </div>
+          `;
           out.querySelectorAll(".m-tab").forEach(tab => {
             tab.addEventListener("click", () => {
               out.querySelectorAll(".m-tab").forEach(t => t.classList.remove("active"));
               out.querySelectorAll(".m-content").forEach(c => c.classList.add("hidden"));
               tab.classList.add("active");
-              document.getElementById(tab.getAttribute("data-tab")).classList.remove("hidden");
+              out.querySelector("#" + tab.getAttribute("data-tab")).classList.remove("hidden");
             });
+          });
+        }
+
+        function showMultilingual(concept) {
+          logActivity("Multilingual Assistant", "Explain Concept", concept);
+
+          window.EDUAI_AI.runTool({
+            outputEl: out,
+            loadingText: `Preparing Hinglish, Hindi & English explanations for "${concept}"...`,
+            expectJson: true,
+            buildPrompt: () => ({
+              system: "Return ONLY valid JSON: {\"hinglish\":\"clear explanation in natural Roman-script Hinglish with example\",\"hindi\":\"clear explanation in Devanagari Hindi (सरल हिंदी)\",\"english\":\"clear CBSE academic explanation in English\"}. Preserve exact scientific terminology.",
+              prompt: `Explain the CBSE Class 10 concept "${concept}" in Hinglish, Hindi, and English.`
+            }),
+            onSuccess: (res) => {
+              const d = res.data || {};
+              renderMultiTabs({
+                hinglish: window.EDUAI_AI.markdownToHtml(d.hinglish || ""),
+                hindi: window.EDUAI_AI.markdownToHtml(d.hindi || ""),
+                english: window.EDUAI_AI.markdownToHtml(d.english || ""),
+                isLive: true,
+                provider: res.provider,
+                model: res.model
+              });
+            },
+            onFallback: () => renderMultiTabs({
+              hinglish: `<h4>💡 ${window.EDUAI_AI.escapeHtml(concept)} (Hinglish):</h4><p>Redox reaction ka matlab hai jisme <strong>Oxidation aur Reduction saath-saath hote hain</strong>. Example: <code>CuO + H₂ → Cu + H₂O</code>.</p>`,
+              hindi: `<h4>💡 उपचयन एवं अपचयन (रेडॉक्स):</h4><p>वह अभिक्रिया जिसमें एक अभिकारक का उपचयन तथा दूसरे का अपचयन एक साथ होता है।</p>`,
+              english: `<h4>💡 ${window.EDUAI_AI.escapeHtml(concept)} (English):</h4><p>A reaction in which oxidation and reduction occur simultaneously (e.g. <code>CuO + H₂ → Cu + H₂O</code>).</p>`,
+              isLive: false
+            })
           });
         }
 
@@ -2073,7 +2520,12 @@
           });
         });
 
-        showMultilingual("redox");
+        container.querySelector("#multi-btn-gen").addEventListener("click", () => {
+          const val = container.querySelector("#multi-custom-input").value.trim();
+          if (val) showMultilingual(val);
+        });
+
+        showMultilingual("Redox Reactions");
       }
     },
 
@@ -2084,11 +2536,20 @@
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[16])}
           <div class="tool-form-card">
-            <div class="form-group">
-              <label>Select Domain Mindmap:</label>
-              <select id="cmap-select" class="form-input">
-                ${chapters.map(c => `<option value="${c}">${c}</option>`).join("")}
-              </select>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Select Domain Mindmap:</label>
+                <select id="cmap-select" class="form-input">
+                  ${chapters.map(c => `<option value="${c}">${c}</option>`).join("")}
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Or Build Custom AI Concept Map:</label>
+                <div style="display:flex; gap:0.4rem;">
+                  <input type="text" id="cmap-custom" class="form-input" placeholder="e.g. Electricity, Carbon Compounds..." />
+                  <button id="cmap-btn-ai" class="btn-primary btn-small">✨ Build Map</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -2098,24 +2559,20 @@
         const sel = container.querySelector("#cmap-select");
         const area = container.querySelector("#cmap-canvas-area");
 
-        function drawMap() {
-          const key = sel.value;
-          const data = CONCEPT_RELATIONS[key];
-          if (!data) return;
-
-          logActivity("Concept Map", "View Relationship Graph", key);
-
+        function renderMapData(key, data, isLive, provider, model) {
+          if (!data || !Array.isArray(data.nodes)) return;
           area.innerHTML = `
             <div class="mindmap-container">
               <div class="mindmap-header">
-                <h4>Interactive Knowledge Graph: ${key}</h4>
+                <div style="margin-bottom:0.4rem;">${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}</div>
+                <h4>Interactive Knowledge Graph: ${window.EDUAI_AI.escapeHtml(key)}</h4>
                 <p style="font-size: 0.85rem; color: #94a3b8;">Click any concept node to reveal why it connects to preceding and succeeding topics.</p>
               </div>
 
               <div class="nodes-visual-grid" style="margin: 1.5rem 0; display: flex; flex-wrap: wrap; gap: 0.8rem;">
                 ${data.nodes.map(n => `
-                  <div class="node-pill node-${n.group}" data-id="${n.id}">
-                    <span class="node-title">${n.label}</span>
+                  <div class="node-pill node-${n.group || 'core'}" data-id="${n.id}">
+                    <span class="node-title">${window.EDUAI_AI.escapeHtml(n.label)}</span>
                   </div>
                 `).join("")}
               </div>
@@ -2130,21 +2587,21 @@
             pill.addEventListener("click", () => {
               const id = pill.getAttribute("data-id");
               const node = data.nodes.find(n => n.id === id);
-              const relatedLinks = data.links.filter(l => l.source === id || l.target === id);
+              const relatedLinks = (data.links || []).filter(l => l.source === id || l.target === id);
 
               area.querySelectorAll(".node-pill").forEach(p => p.classList.remove("node-active"));
               pill.classList.add("node-active");
 
               area.querySelector("#node-detail-panel").innerHTML = `
-                <h4 style="color: var(--sun-gold);">${node.label}</h4>
-                <p style="margin: 0.4rem 0;">${node.desc}</p>
+                <h4 style="color: var(--sun-gold);">${window.EDUAI_AI.escapeHtml(node.label)}</h4>
+                <p style="margin: 0.4rem 0;">${window.EDUAI_AI.escapeHtml(node.desc)}</p>
                 <div style="margin-top: 0.8rem;">
                   <strong>Logical Interconnections:</strong>
                   <ul style="margin-top: 0.3rem;">
                     ${relatedLinks.map(l => {
                       const other = l.source === id ? l.target : l.source;
                       const otherNode = data.nodes.find(n => n.id === other);
-                      return `<li>Connected to <strong>${otherNode ? otherNode.label : other}</strong> (${l.relation})</li>`;
+                      return `<li>Connected to <strong>${window.EDUAI_AI.escapeHtml(otherNode ? otherNode.label : other)}</strong> (${window.EDUAI_AI.escapeHtml(l.relation)})</li>`;
                     }).join("")}
                   </ul>
                 </div>
@@ -2152,6 +2609,28 @@
             });
           });
         }
+
+        function drawMap() {
+          const key = sel.value;
+          logActivity("Concept Map", "View Relationship Graph", key);
+          renderMapData(key, CONCEPT_RELATIONS[key], false);
+        }
+
+        container.querySelector("#cmap-btn-ai").addEventListener("click", () => {
+          const topic = container.querySelector("#cmap-custom").value.trim() || sel.value;
+          logActivity("Concept Map", "AI Graph", topic);
+          window.EDUAI_AI.runTool({
+            outputEl: area,
+            loadingText: `Mapping concept relationships for "${topic}"...`,
+            expectJson: true,
+            buildPrompt: () => ({
+              system: "Return ONLY valid JSON: {\"nodes\":[{\"id\":\"n1\",\"label\":\"Concept Name\",\"group\":\"core|mirror|lens|formula\",\"desc\":\"1-2 sentence explanation\"}],\"links\":[{\"source\":\"n1\",\"target\":\"n2\",\"relation\":\"causes|derives|depends on\"}]}. Create 5-6 interconnected CBSE nodes.",
+              prompt: `Build an interactive CBSE Class 10 concept relationship graph for: "${topic}".`
+            }),
+            onSuccess: (res) => renderMapData(topic, res.data, true, res.provider, res.model),
+            onFallback: drawMap
+          });
+        });
 
         sel.addEventListener("change", drawMap);
         drawMap();
@@ -2161,94 +2640,201 @@
     // ── Tool 18: Smart Revision Assistant ───────────────────────────────────
     18: {
       render(container) {
-        container.innerHTML = `
-          ${renderToolHeader(MODULE_DIRECTORY[17])}
-          <div class="tool-form-card">
-            <div class="revision-header-stats">
-              <span><strong>Spaced Repetition Queue:</strong> 4 Questions Due for Reattempt</span>
-              <span class="tag-meta">Ebbinghaus Forgetting Curve Schedule</span>
-            </div>
-          </div>
-
-          <div id="rev-queue-list" class="tool-results-area" style="margin-top: 1.5rem;">
-            <div class="rev-card">
-              <div class="rev-card-head">
-                <strong>Question #1 • Balancing Equations</strong>
-                <span class="badge-incorrect">Missed 2 Days Ago</span>
-              </div>
-              <p style="margin: 0.5rem 0;">Balance: <code>Fe + H₂O → Fe₃O₄ + H₂</code></p>
-              <button class="btn-primary btn-small btn-reattempt">Reattempt Question</button>
-            </div>
-
-            <div class="rev-card" style="margin-top: 1rem;">
-              <div class="rev-card-head">
-                <strong>Question #2 • Power of a Lens</strong>
-                <span class="badge-incorrect">Missed 4 Days Ago</span>
-              </div>
-              <p style="margin: 0.5rem 0;">Calculate power of a lens with focal length -50 cm.</p>
-              <button class="btn-primary btn-small btn-reattempt">Reattempt Question</button>
-            </div>
-          </div>
-        `;
-
-        container.querySelectorAll(".btn-reattempt").forEach(btn => {
-          btn.addEventListener("click", () => {
-            btn.parentElement.innerHTML = `<div class="reattempt-success">✓ Mastered! Removed from immediate revision queue. Re-scheduled for 7-day review.</div>`;
+        function buildQueue() {
+          const items = [];
+          (state.missedQuestions || []).forEach(m => {
+            items.push({ id: m.id, title: m.topic, badge: `Quiz Miss • ${m.date}`, q: m.question, a: m.answer, exp: m.explanation, source: "missed" });
           });
-        });
+          if (typeof VERIFIED_PYQS !== 'undefined') {
+            (state.bookmarks || []).forEach(bid => {
+              const pyq = VERIFIED_PYQS.find(p => p.id === bid);
+              if (pyq) items.push({ id: "bm-" + bid, title: `${pyq.subject} • ${pyq.year}`, badge: "Bookmarked PYQ", q: pyq.question, a: pyq.explanation, exp: "", source: "bookmark" });
+            });
+          }
+          if (items.length === 0) {
+            items.push(
+              { id: "def-1", title: "Balancing Equations", badge: "Due Today", q: "Balance: Fe + H₂O → Fe₃O₄ + H₂", a: "3Fe(s) + 4H₂O(g) → Fe₃O₄(s) + 4H₂(g)", exp: "Equalize Fe (3), O (4), and H (8) atoms on both sides.", source: "default" },
+              { id: "def-2", title: "Power of a Lens", badge: "Due Today", q: "Calculate power of a lens with focal length -50 cm.", a: "P = 100 / (-50 cm) = -2.0 D (Concave/Diverging lens)", exp: "Always convert focal length to metres before taking 1/f.", source: "default" }
+            );
+          }
+          return items;
+        }
+
+        function renderQueue() {
+          const queue = buildQueue();
+          container.innerHTML = `
+            ${renderToolHeader(MODULE_DIRECTORY[17])}
+            <div class="tool-form-card">
+              <div class="revision-header-stats">
+                <span><strong>Spaced Repetition Queue:</strong> ${queue.length} Real Item(s) Due (From Missed Quizzes &amp; Bookmarks)</span>
+                <span class="tag-meta">Ebbinghaus Active Recall</span>
+              </div>
+            </div>
+
+            <div id="rev-queue-list" class="tool-results-area" style="margin-top: 1.5rem;">
+              ${queue.map(item => `
+                <div class="rev-card" data-id="${item.id}" style="margin-bottom: 1rem;">
+                  <div class="rev-card-head">
+                    <strong>${window.EDUAI_AI.escapeHtml(item.title)}</strong>
+                    <span class="badge-incorrect">${window.EDUAI_AI.escapeHtml(item.badge)}</span>
+                  </div>
+                  <p style="margin: 0.5rem 0;">${window.EDUAI_AI.escapeHtml(item.q)}</p>
+                  <div class="rev-ans hidden" style="margin:0.6rem 0; padding:0.75rem; background:rgba(0,0,0,0.28); border-radius:8px;">
+                    <strong>Answer:</strong> ${window.EDUAI_AI.escapeHtml(item.a || "See explanation")}<br/>
+                    ${item.exp ? `<span style="font-size:0.86rem; color:#cbd5e1;">${window.EDUAI_AI.escapeHtml(item.exp)}</span>` : ""}
+                  </div>
+                  <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                    <button class="btn-outline btn-small btn-rev-reveal">👁️ Reveal Answer</button>
+                    <button class="btn-primary btn-small btn-reattempt" data-src="${item.source}" data-id="${item.id}">✓ Mark Mastered</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          `;
+
+          container.querySelectorAll(".btn-rev-reveal").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const card = btn.closest(".rev-card");
+              const ans = card.querySelector(".rev-ans");
+              if (ans) {
+                ans.classList.toggle("hidden");
+                btn.textContent = ans.classList.contains("hidden") ? "👁️ Reveal Answer" : "Hide Answer";
+              }
+            });
+          });
+
+          container.querySelectorAll(".btn-reattempt").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const id = btn.getAttribute("data-id");
+              const src = btn.getAttribute("data-src");
+              if (src === "missed") {
+                state.missedQuestions = state.missedQuestions.filter(m => m.id !== id);
+                safeSet("eduai_missed_questions", state.missedQuestions);
+              }
+              state.flashcardProgress.mastered++;
+              safeSet("eduai_flashcard_progress", state.flashcardProgress);
+              logActivity("Smart Revision", "Mastered Item", id);
+              btn.closest(".rev-card").innerHTML = `<div class="reattempt-success">✓ Mastered! Updated your Progress Dashboard and scheduled 7-day review.</div>`;
+            });
+          });
+        }
+
+        renderQueue();
       }
     },
 
     // ── Tool 19: AI Learning Path ───────────────────────────────────────────
     19: {
       render(container) {
+        const PATHS = {
+          optics: [
+            { title: "Stage 1: Foundational Laws of Reflection", desc: "Angle i = Angle r; incident ray, normal & reflected ray lie in one plane." },
+            { title: "Stage 2: Ray Diagrams for Spherical Mirrors", desc: "Parallel ray through F; ray through C retracing its path." },
+            { title: "Stage 3: Cartesian Sign Convention in Mirror Formula", desc: "Assigning negative u and correct f signs in 1/f = 1/v + 1/u.", toolTarget: 12 },
+            { title: "Stage 4: Multi-Step Lens Refraction Numericals", desc: "Combining P = 100/f(cm) and Lens Formula 1/f = 1/v - 1/u.", toolTarget: 4 }
+          ],
+          chemistry: [
+            { title: "Stage 1: Law of Conservation of Mass", desc: "Balancing reactant vs product atoms without changing subscripts." },
+            { title: "Stage 2: Combination & Decomposition Types", desc: "Thermal (FeSO₄), Electrolytic (H₂O), and Photolytic (AgCl) reactions." },
+            { title: "Stage 3: Displacement & Redox Electron Transfer", desc: "Identifying oxidizing & reducing agents in CuO + H₂ → Cu + H₂O.", toolTarget: 16 },
+            { title: "Stage 4: CBSE 5-Mark Equation Mastery Check", desc: "Writing balanced state-symbol equations and observations.", toolTarget: 1 }
+          ]
+        };
+
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[18])}
           <div class="tool-form-card">
-            <label>Select Target Academic Milestone:</label>
-            <select id="path-select" class="form-input">
-              <option value="optics">Master Lens & Mirror Numericals (100% Board Target)</option>
-              <option value="chemistry">Master All Chemical Equation Balancing & Redox</option>
-            </select>
-          </div>
-
-          <div id="path-roadmap-area" class="tool-results-area" style="margin-top: 1.5rem;">
-            <div class="milestone-timeline">
-              <div class="milestone-step step-done">
-                <div class="ms-circle">✓</div>
-                <div class="ms-content">
-                  <h4>Stage 1: Foundational Laws of Reflection</h4>
-                  <p>Angle of incidence = Angle of reflection; incident ray, normal, and reflected ray in one plane. (Completed)</p>
-                </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Select Target Academic Milestone:</label>
+                <select id="path-select" class="form-input">
+                  <option value="optics">Master Lens &amp; Mirror Numericals (100% Board Target)</option>
+                  <option value="chemistry">Master Chemical Equation Balancing &amp; Redox</option>
+                </select>
               </div>
-
-              <div class="milestone-step step-done" style="margin-top: 1rem;">
-                <div class="ms-circle">✓</div>
-                <div class="ms-content">
-                  <h4>Stage 2: Standard Ray Diagrams for Spherical Mirrors</h4>
-                  <p>Parallel ray passing through F; ray through C reflecting along same path. (Completed)</p>
-                </div>
-              </div>
-
-              <div class="milestone-step step-current" style="margin-top: 1rem;">
-                <div class="ms-circle">⚡</div>
-                <div class="ms-content">
-                  <h4>Stage 3: Cartesian Sign Convention in Mirror Formula (ACTIVE)</h4>
-                  <p>Mastering negative <code>u</code> and assigning focal length signs before substituting into <code>1/f = 1/v + 1/u</code>.</p>
-                  <button class="btn-primary btn-small" style="margin-top: 0.5rem;">Start Practice Activity</button>
-                </div>
-              </div>
-
-              <div class="milestone-step step-locked" style="margin-top: 1rem;">
-                <div class="ms-circle">🔒</div>
-                <div class="ms-content">
-                  <h4>Stage 4: Multi-Step Lens Refraction Numericals (LOCKED)</h4>
-                  <p>Unlocks once Stage 3 sign convention practice is completed.</p>
+              <div class="form-group">
+                <label>Or Enter Custom Learning Goal (Live AI):</label>
+                <div style="display:flex; gap:0.4rem;">
+                  <input type="text" id="path-custom" class="form-input" placeholder="e.g. Master Electricity Numericals in 4 Steps..." />
+                  <button id="path-btn-ai" class="btn-primary btn-small">✨ Generate</button>
                 </div>
               </div>
             </div>
           </div>
+
+          <div id="path-roadmap-area" class="tool-results-area" style="margin-top: 1.5rem;"></div>
         `;
+
+        const sel = container.querySelector("#path-select");
+        const area = container.querySelector("#path-roadmap-area");
+
+        function renderStages(pathKey, stages, isLive, provider, model) {
+          const unlockedUpTo = state.learningPathStage[pathKey] || 3;
+          area.innerHTML = `
+            <div style="margin-bottom:0.8rem;">${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}</div>
+            <div class="milestone-timeline">
+              ${stages.map((st, idx) => {
+                const num = idx + 1;
+                const status = num < unlockedUpTo ? "done" : num === unlockedUpTo ? "current" : "locked";
+                const cls = status === "done" ? "step-done" : status === "current" ? "step-current" : "step-locked";
+                const icon = status === "done" ? "✓" : status === "current" ? "⚡" : "🔒";
+                return `
+                  <div class="milestone-step ${cls}" style="margin-top: ${idx === 0 ? '0' : '1rem'};">
+                    <div class="ms-circle">${icon}</div>
+                    <div class="ms-content">
+                      <h4>${window.EDUAI_AI.escapeHtml(st.title)} ${status === "current" ? "(ACTIVE)" : status === "done" ? "(COMPLETED)" : "(LOCKED)"}</h4>
+                      <p>${window.EDUAI_AI.escapeHtml(st.desc)}</p>
+                      ${status === "current" ? `
+                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.55rem;">
+                          <button class="btn-primary btn-small btn-complete-stage" data-next="${num + 1}">✓ Complete Stage &amp; Unlock Next</button>
+                          ${st.toolTarget ? `<button class="btn-outline btn-small btn-jump-tool" data-target="${st.toolTarget}">Open Practice Tool →</button>` : ""}
+                        </div>` : ""}
+                    </div>
+                  </div>`;
+              }).join("")}
+            </div>`;
+
+          area.querySelectorAll(".btn-complete-stage").forEach(btn => {
+            btn.addEventListener("click", () => {
+              state.learningPathStage[pathKey] = parseInt(btn.getAttribute("data-next"), 10);
+              safeSet("eduai_path_stage", state.learningPathStage);
+              logActivity("AI Learning Path", "Stage Unlocked", `${pathKey} → Stage ${state.learningPathStage[pathKey]}`);
+              renderStages(pathKey, stages, isLive, provider, model);
+            });
+          });
+          area.querySelectorAll(".btn-jump-tool").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const t = parseInt(btn.getAttribute("data-target"), 10);
+              if (window.EDUAI) window.EDUAI.selectModule(t);
+            });
+          });
+        }
+
+        function loadSelected() {
+          const key = PATHS[sel.value] ? sel.value : "optics";
+          renderStages(key, PATHS[key], false);
+        }
+
+        container.querySelector("#path-btn-ai").addEventListener("click", () => {
+          const goal = container.querySelector("#path-custom").value.trim() || sel.options[sel.selectedIndex].text;
+          window.EDUAI_AI.runTool({
+            outputEl: area,
+            loadingText: `Building 4-stage mastery roadmap for "${goal}"...`,
+            expectJson: true,
+            buildPrompt: () => ({
+              system: "Return ONLY valid JSON: {\"stages\":[{\"title\":\"Stage 1: ...\",\"desc\":\"clear milestone objective\"}]}. Generate 4 progressive CBSE stages.",
+              prompt: `Create a 4-stage CBSE Class 10 learning roadmap for: "${goal}".`
+            }),
+            onSuccess: (res) => {
+              const st = (res.data && Array.isArray(res.data.stages) && res.data.stages.length) ? res.data.stages : PATHS[sel.value];
+              renderStages("custom_" + goal, st, true, res.provider, res.model);
+            },
+            onFallback: loadSelected
+          });
+        });
+
+        sel.addEventListener("change", loadSelected);
+        loadSelected();
       }
     },
 
@@ -2291,24 +2877,29 @@
         const out = container.querySelector("#lp-output");
 
         btn.addEventListener("click", () => {
-          const lp = TEACHER_TOOLKIT.lessonPlans["chem-reactions"];
-          out.innerHTML = `<div class="loading-spinner">Generating structured classroom lesson plan...</div>`;
-          logActivity("Lesson Plan Generator", "Generate Plan", lp.title);
+          const cls = container.querySelector("#lp-class").value;
+          const chSel = container.querySelector("#lp-ch");
+          const chTitle = chSel.options[chSel.selectedIndex].text;
+          const dur = container.querySelector("#lp-dur").value;
+          const fallbackLp = TEACHER_TOOLKIT.lessonPlans["chem-reactions"];
 
-          setTimeout(() => {
+          logActivity("Lesson Plan Generator", "Generate Plan", chTitle);
+
+          function renderLp(lp, isLive, provider, model) {
             out.innerHTML = `
               <div class="lesson-plan-card">
                 <div class="lp-header-row">
                   <div>
-                    <h3>${lp.title}</h3>
-                    <p style="color: #94a3b8; font-size: 0.85rem;">Duration: ${lp.duration} • Grade: ${lp.grade} • Subject: ${lp.subject}</p>
+                    <div style="margin-bottom:0.4rem;">${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}</div>
+                    <h3>${window.EDUAI_AI.escapeHtml(lp.title)}</h3>
+                    <p style="color: #94a3b8; font-size: 0.85rem;">Duration: ${window.EDUAI_AI.escapeHtml(String(lp.duration))} • Grade: Class ${cls}</p>
                   </div>
                   <button id="btn-print-lp" class="btn-outline btn-small">🖨️ Print Lesson Plan</button>
                 </div>
 
                 <div class="lp-objectives" style="margin: 1rem 0;">
                   <h4>🎯 Key Learning Objectives:</h4>
-                  <ul>${lp.objectives.map(o => `<li>${o}</li>`).join("")}</ul>
+                  <ul>${(lp.objectives || []).map(o => `<li>${window.EDUAI_AI.escapeHtml(o)}</li>`).join("")}</ul>
                 </div>
 
                 <div class="lp-sequence" style="margin-top: 1rem;">
@@ -2316,19 +2907,30 @@
                   <table class="symbols-table">
                     <thead><tr><th>Time</th><th>Phase</th><th>Teacher & Student Activity</th></tr></thead>
                     <tbody>
-                      ${lp.sequence.map(s => `<tr><td><strong>${s.time}</strong></td><td>${s.phase}</td><td>${s.activity}</td></tr>`).join("")}
+                      ${(lp.sequence || []).map(s => `<tr><td><strong>${window.EDUAI_AI.escapeHtml(s.time)}</strong></td><td>${window.EDUAI_AI.escapeHtml(s.phase)}</td><td>${window.EDUAI_AI.escapeHtml(s.activity)}</td></tr>`).join("")}
                     </tbody>
                   </table>
                 </div>
 
                 <div class="lp-materials" style="margin-top: 1rem;">
-                  <strong>Required Materials & Safety Apparatus:</strong> ${lp.materialsNeeded}
+                  <strong>Required Materials & Apparatus:</strong> ${window.EDUAI_AI.escapeHtml(lp.materialsNeeded || "NCERT Textbook, Chalkboard, Activity Apparatus")}
                 </div>
               </div>
             `;
-
             out.querySelector("#btn-print-lp").addEventListener("click", () => window.print());
-          }, 350);
+          }
+
+          window.EDUAI_AI.runTool({
+            outputEl: out,
+            loadingText: `Designing ${dur}-min CBSE lesson plan for ${chTitle}...`,
+            expectJson: true,
+            buildPrompt: () => ({
+              system: "You are an experienced CBSE master teacher. Return ONLY valid JSON: {\"title\":\"string\",\"duration\":\"string\",\"objectives\":[\"string\"],\"sequence\":[{\"time\":\"0-10 min\",\"phase\":\"Hook/Explain/Demo/Check\",\"activity\":\"string\"}],\"materialsNeeded\":\"string\"}.",
+              prompt: `Generate a structured ${dur}-minute classroom lesson plan for Class ${cls}: "${chTitle}".`
+            }),
+            onSuccess: (res) => renderLp(res.data || fallbackLp, true, res.provider, res.model),
+            onFallback: () => renderLp(fallbackLp, false)
+          });
         });
       }
     },
@@ -2372,39 +2974,60 @@
         const out = container.querySelector("#ws-output");
 
         btn.addEventListener("click", () => {
-          out.innerHTML = `
-            <div class="worksheet-card printable-paper">
-              <div class="no-print" style="text-align: right; margin-bottom: 1rem;">
-                <button id="btn-print-ws" class="btn-primary btn-small">🖨️ Print Student Worksheet</button>
-              </div>
+          const chSel = container.querySelector("#ws-ch");
+          const chName = chSel.options[chSel.selectedIndex].text;
+          const count = parseInt(container.querySelector("#ws-count").value, 10);
+          const fmt = container.querySelector("#ws-fmt").value;
 
-              <div class="paper-header">
-                <h3>CLASSROOM PRACTICE WORKSHEET</h3>
-                <h4>TOPIC: BALANCING & TYPES OF CHEMICAL REACTIONS</h4>
-                <div class="paper-meta-row">
-                  <span>Student Name: ___________________________</span>
-                  <span>Date: _________</span>
-                  <span>Roll No: ______</span>
+          logActivity("Worksheet Generator", "Generate", `${chName} (${count} Qs)`);
+
+          function renderWs(bodyHtml, isLive, provider, model) {
+            out.innerHTML = `
+              <div class="worksheet-card printable-paper">
+                <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom: 1rem;">
+                  ${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}
+                  <button id="btn-print-ws" class="btn-primary btn-small">🖨️ Print Student Worksheet</button>
+                </div>
+
+                <div class="paper-header">
+                  <h3>CLASSROOM PRACTICE WORKSHEET</h3>
+                  <h4>TOPIC: ${window.EDUAI_AI.escapeHtml(chName.toUpperCase())}</h4>
+                  <div class="paper-meta-row">
+                    <span>Student Name: ___________________________</span>
+                    <span>Date: _________</span>
+                    <span>Roll No: ______</span>
+                  </div>
+                </div>
+
+                <div class="ws-questions ai-rich-body" style="margin-top: 1.5rem;">
+                  ${bodyHtml}
                 </div>
               </div>
+            `;
+            out.querySelector("#btn-print-ws").addEventListener("click", () => window.print());
+          }
 
-              <div class="ws-questions" style="margin-top: 1.5rem;">
-                <p><strong>Q1. Balance the following chemical equations:</strong></p>
-                <p style="margin: 0.4rem 0;">(a) Fe + H₂O → Fe₃O₄ + H₂</p>
-                <div class="blank-lines" style="border-bottom: 1px dotted #666; height: 2rem;"></div>
-                <p style="margin: 0.4rem 0;">(b) Pb(NO₃)₂ --[Heat]--> PbO + NO₂ + O₂</p>
-                <div class="blank-lines" style="border-bottom: 1px dotted #666; height: 2rem;"></div>
+          const fallbackWs = `
+            <p><strong>Q1. Balance the following chemical equations:</strong></p>
+            <p style="margin: 0.4rem 0;">(a) Fe + H₂O → Fe₃O₄ + H₂</p>
+            <div class="blank-lines" style="border-bottom: 1px dotted #666; height: 2rem;"></div>
+            <p style="margin: 0.4rem 0;">(b) Pb(NO₃)₂ --[Heat]--> PbO + NO₂ + O₂</p>
+            <div class="blank-lines" style="border-bottom: 1px dotted #666; height: 2rem;"></div>
+            <p style="margin-top: 1rem;"><strong>Q2. Why is respiration considered an exothermic reaction?</strong></p>
+            <div class="blank-lines" style="border-bottom: 1px dotted #666; height: 3.5rem;"></div>
+            <p style="margin-top: 1rem;"><strong>Q3. Differentiate between combination and decomposition reactions with one example each.</strong></p>
+            <div class="blank-lines" style="border-bottom: 1px dotted #666; height: 3.5rem;"></div>`;
 
-                <p style="margin-top: 1rem;"><strong>Q2. Why is respiration considered an exothermic reaction?</strong></p>
-                <div class="blank-lines" style="border-bottom: 1px dotted #666; height: 3.5rem;"></div>
-
-                <p style="margin-top: 1rem;"><strong>Q3. Differentiate between combination and decomposition reactions with one example each.</strong></p>
-                <div class="blank-lines" style="border-bottom: 1px dotted #666; height: 3.5rem;"></div>
-              </div>
-            </div>
-          `;
-
-          out.querySelector("#btn-print-ws").addEventListener("click", () => window.print());
+          window.EDUAI_AI.runTool({
+            outputEl: out,
+            loadingText: `Generating ${count}-question worksheet for ${chName}...`,
+            buildPrompt: () => ({
+              system: "You are a CBSE Class 10 teacher creating a printable classroom worksheet in clean markdown.",
+              prompt: `Generate a ${count}-question practice worksheet on "${chName}". ${fmt === 'both' ? 'Include a separate Teacher Answer Key section at the bottom.' : 'Student questions only, no answer key.'}`
+            }),
+            onSuccess: (res) => renderWs(window.EDUAI_AI.markdownToHtml(res.text), true, res.provider, res.model),
+            onFallback: () => renderWs(fallbackWs, false)
+          });
         });
       }
     },
@@ -2431,31 +3054,109 @@
                 <input type="text" id="qb-search" class="form-input" placeholder="Search question repository..." />
               </div>
             </div>
-          </div>
-
-          <div id="qb-results" class="tool-results-area" style="margin-top: 1.5rem;">
-            <div class="qb-list">
-              ${pyqs.map(q => `
-                <div class="qb-card">
-                  <div class="qb-head">
-                    <span class="tag-meta">${q.subject} • ${q.year}</span>
-                    <span class="tag-meta">${q.marks} Marks • ${q.type}</span>
-                  </div>
-                  <p style="margin: 0.6rem 0;">${q.question}</p>
-                  <button class="btn-outline btn-small btn-add-test" data-id="${q.id}">+ Add to Test Paper</button>
-                </div>
-              `).join("")}
+            <div style="margin-top:0.9rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+              <span id="qb-basket-count" style="font-size:0.9rem; color:var(--sun-gold); font-weight:700;">Test Basket: ${state.customQuestionBank.length} question(s)</span>
+              <div style="display:flex; gap:0.5rem;">
+                <button id="qb-btn-print" class="btn-primary btn-small">🖨️ Print Test Basket</button>
+                <button id="qb-btn-clear" class="btn-outline btn-small">Clear Basket</button>
+              </div>
             </div>
           </div>
+
+          <div id="qb-results" class="tool-results-area" style="margin-top: 1.5rem;"></div>
         `;
 
-        container.querySelectorAll(".btn-add-test").forEach(btn => {
-          btn.addEventListener("click", () => {
-            btn.textContent = "✓ Added to Test Basket";
-            btn.classList.add("btn-primary");
-            btn.classList.remove("btn-outline");
+        const subjSel = container.querySelector("#qb-subj");
+        const searchIn = container.querySelector("#qb-search");
+        const resultsEl = container.querySelector("#qb-results");
+        const basketCount = container.querySelector("#qb-basket-count");
+
+        function renderRepo() {
+          const s = subjSel.value;
+          const q = searchIn.value.toLowerCase().trim();
+          const filtered = pyqs.filter(item => {
+            if (s !== "All" && item.subject !== s) return false;
+            if (q && !(item.question + " " + item.topic + " " + item.chapter).toLowerCase().includes(q)) return false;
+            return true;
           });
+
+          basketCount.textContent = `Test Basket: ${state.customQuestionBank.length} question(s)`;
+          if (!filtered.length) {
+            resultsEl.innerHTML = `<div class="empty-state-box">No questions match this filter.</div>`;
+            return;
+          }
+
+          resultsEl.innerHTML = `
+            <div class="qb-list">
+              ${filtered.map(item => {
+                const inBasket = state.customQuestionBank.includes(item.id);
+                return `
+                  <div class="qb-card">
+                    <div class="qb-head">
+                      <span class="tag-meta">${item.subject} • ${item.year}</span>
+                      <span class="tag-meta">${item.marks} Marks • ${item.type}</span>
+                    </div>
+                    <p style="margin: 0.6rem 0;">${item.question}</p>
+                    <button class="${inBasket ? 'btn-primary' : 'btn-outline'} btn-small btn-add-test" data-id="${item.id}">
+                      ${inBasket ? '✓ Added to Test Basket' : '+ Add to Test Paper'}
+                    </button>
+                  </div>`;
+              }).join("")}
+            </div>
+          `;
+
+          resultsEl.querySelectorAll(".btn-add-test").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const id = btn.getAttribute("data-id");
+              if (state.customQuestionBank.includes(id)) {
+                state.customQuestionBank = state.customQuestionBank.filter(x => x !== id);
+              } else {
+                state.customQuestionBank.push(id);
+              }
+              safeSet("eduai_qbank_custom", state.customQuestionBank);
+              renderRepo();
+            });
+          });
+        }
+
+        subjSel.addEventListener("change", renderRepo);
+        searchIn.addEventListener("input", renderRepo);
+        container.querySelector("#qb-btn-clear").addEventListener("click", () => {
+          state.customQuestionBank = [];
+          safeSet("eduai_qbank_custom", []);
+          renderRepo();
         });
+        container.querySelector("#qb-btn-print").addEventListener("click", () => {
+          const picked = pyqs.filter(p => state.customQuestionBank.includes(p.id));
+          if (!picked.length) {
+            resultsEl.insertAdjacentHTML("afterbegin", `<div class="examiner-tip-box" style="margin-bottom:0.8rem;">Add at least 1 question to Test Basket first!</div>`);
+            return;
+          }
+          const totalMarks = picked.reduce((sum, p) => sum + (p.marks || 1), 0);
+          resultsEl.innerHTML = `
+            <div class="printable-paper">
+              <div class="no-print" style="margin-bottom:1rem; display:flex; gap:0.5rem; justify-content:flex-end;">
+                <button id="qb-do-print" class="btn-primary btn-small">🖨️ Print Now</button>
+                <button id="qb-back-list" class="btn-outline btn-small">← Back to Repository</button>
+              </div>
+              <div class="paper-header">
+                <h3>CUSTOM TEACHER TEST PAPER</h3>
+                <h4>TOTAL MARKS: ${totalMarks} • QUESTIONS: ${picked.length}</h4>
+              </div>
+              <div class="paper-section" style="margin-top:1.2rem;">
+                ${picked.map((p, i) => `
+                  <div class="q-row">
+                    <span class="q-num">${i + 1}.</span>
+                    <div class="q-content"><p>${p.question}</p></div>
+                    <span class="q-marks">[${p.marks}]</span>
+                  </div>`).join("")}
+              </div>
+            </div>`;
+          resultsEl.querySelector("#qb-do-print").addEventListener("click", () => window.print());
+          resultsEl.querySelector("#qb-back-list").addEventListener("click", renderRepo);
+        });
+
+        renderRepo();
       }
     },
 
@@ -2463,16 +3164,19 @@
     23: {
       render(container) {
         const clusters = TEACHER_TOOLKIT.doubtClusters;
+        const realDoubts = (state.history || []).filter(h => h.module === "Doubt Solver" || h.module === "AI Personal Tutor");
+
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[22])}
           <div class="tool-form-card">
-            <p style="color: #cbd5e1;">
-              Aggregates anonymous student doubts submitted across all school exhibition terminals, 
-              clustering them to reveal which topics require teacher reteaching.
+            <p style="color: #cbd5e1; margin-bottom:0.8rem;">
+              Aggregates real student doubts logged on this device (${realDoubts.length} live session doubt(s)) alongside school exhibition clusters to recommend reteaching priorities.
             </p>
+            <button id="btn-ai-cluster-doubts" class="btn-primary">✨ Analyze &amp; Cluster Class Doubts with AI</button>
           </div>
 
-          <div class="tool-results-area" style="margin-top: 1.5rem;">
+          <div id="cluster-ai-out" class="tool-results-area" style="margin-top: 1rem;"></div>
+          <div class="tool-results-area" style="margin-top: 1.2rem;">
             <div class="clusters-grid">
               ${clusters.map(c => `
                 <div class="cluster-card">
@@ -2490,6 +3194,33 @@
             </div>
           </div>
         `;
+
+        container.querySelector("#btn-ai-cluster-doubts").addEventListener("click", () => {
+          const out = container.querySelector("#cluster-ai-out");
+          const doubtSummary = realDoubts.length
+            ? realDoubts.slice(0, 15).map(d => d.detail).join(" | ")
+            : clusters.map(c => `${c.topic}: ${c.doubtSummary}`).join(" | ");
+
+          window.EDUAI_AI.runTool({
+            outputEl: out,
+            loadingText: "Clustering student doubts and generating teacher intervention plan...",
+            buildPrompt: () => ({
+              system: "You are a CBSE curriculum coach helping a teacher analyze student doubts. Group the doubts into themes, pinpoint root misconceptions, and suggest a 10-minute classroom reteaching intervention.",
+              prompt: `Logged student doubts: ${doubtSummary}`
+            }),
+            onSuccess: (res) => {
+              out.innerHTML = `
+                <div class="cluster-card" style="margin-bottom:1rem;">
+                  <div style="margin-bottom:0.5rem;">${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}</div>
+                  <h4>🤖 Live AI Doubt Cluster Analysis</h4>
+                  <div class="ai-rich-body" style="margin-top:0.6rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div>
+                </div>`;
+            },
+            onFallback: () => {
+              out.innerHTML = `<div class="examiner-tip-box" style="margin-bottom:1rem;">Logged ${realDoubts.length} local doubt(s). Connect an API key to auto-cluster live student doubts into a custom reteaching plan.</div>`;
+            }
+          });
+        });
       }
     },
 
@@ -2499,12 +3230,18 @@
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[23])}
           <div class="tool-form-card">
-            <div class="form-group">
-              <label>Select Concept to Generate Analogies & Classroom Demonstrations:</label>
-              <select id="tm-concept" class="form-input">
-                <option value="current">Electric Current & Potential Difference (Voltage)</option>
-                <option value="redox">Oxidation and Reduction (Redox)</option>
-              </select>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Select Preset Concept:</label>
+                <select id="tm-concept" class="form-input">
+                  <option value="Electric Current & Potential Difference (Voltage)">Electric Current & Potential Difference (Voltage)</option>
+                  <option value="Oxidation and Reduction (Redox)">Oxidation and Reduction (Redox)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Or Custom Concept (Live AI):</label>
+                <input type="text" id="tm-custom" class="form-input" placeholder="e.g. Osmosis, Electromagnetic Induction..." />
+              </div>
             </div>
             <button id="btn-gen-tm" class="btn-primary" style="margin-top: 0.8rem;">🎨 Generate Teaching Analogies</button>
           </div>
@@ -2516,22 +3253,42 @@
         const out = container.querySelector("#tm-output");
 
         btn.addEventListener("click", () => {
-          out.innerHTML = `
-            <div class="analogy-card">
-              <h3>Everyday Indian Classroom Analogy: Water Tank Pipeline</h3>
-              <div class="analogy-body" style="margin-top: 1rem; line-height: 1.6;">
-                <p><strong>1. The Analogy:</strong> Imagine an overhead water tank on a terrace connected by a pipe to a ground floor tap.</p>
-                <ul>
-                  <li><strong>Potential Difference (Voltage):</strong> The height difference between the terrace tank and the tap. No height difference = no water flow.</li>
-                  <li><strong>Electric Current (Amperes):</strong> The volume of water flowing through the pipe per second.</li>
-                  <li><strong>Resistance (Ohms):</strong> Sand or a narrow constriction inside the pipe slowing down the water.</li>
-                </ul>
-                <div class="demo-box" style="margin-top: 1rem;">
-                  <strong>Quick Classroom Physical Demo:</strong> Take a flexible transparent pipe filled with water. Hold both ends at equal height (water stays still). Lift one end high (water immediately rushes down). Shows students that charge flow requires an energy difference.
-                </div>
-              </div>
-            </div>
-          `;
+          const topic = container.querySelector("#tm-custom").value.trim() || container.querySelector("#tm-concept").value;
+          logActivity("Teaching Material", "Generate Analogies", topic);
+
+          window.EDUAI_AI.runTool({
+            outputEl: out,
+            loadingText: `Creating Indian classroom analogies & physical demos for ${topic}...`,
+            buildPrompt: () => ({
+              system: "You are a CBSE science pedagogy expert. Provide 1 relatable everyday Indian classroom analogy and 1 safe 2-minute physical demonstration teachers can perform with low-cost items.",
+              prompt: `Generate a classroom analogy and live demonstration for: "${topic}".`
+            }),
+            onSuccess: (res) => {
+              out.innerHTML = `
+                <div class="analogy-card">
+                  <div style="margin-bottom:0.5rem;">${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}</div>
+                  <h3>Teaching Analogies & Demo: ${window.EDUAI_AI.escapeHtml(topic)}</h3>
+                  <div class="ai-rich-body" style="margin-top:0.8rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div>
+                </div>`;
+            },
+            onFallback: () => {
+              out.innerHTML = `
+                <div class="analogy-card">
+                  <h3>Everyday Indian Classroom Analogy: Water Tank Pipeline</h3>
+                  <div class="analogy-body" style="margin-top: 1rem; line-height: 1.6;">
+                    <p><strong>1. The Analogy:</strong> Overhead water tank on a terrace connected by a pipe to a tap.</p>
+                    <ul>
+                      <li><strong>Voltage:</strong> Height difference between tank and tap.</li>
+                      <li><strong>Current:</strong> Water flow rate per second.</li>
+                      <li><strong>Resistance:</strong> Narrow constriction slowing down water.</li>
+                    </ul>
+                    <div class="demo-box" style="margin-top: 1rem;">
+                      <strong>Classroom Demo:</strong> Hold both ends of a water-filled transparent pipe level (no flow), then raise one end (instant flow).
+                    </div>
+                  </div>
+                </div>`;
+            }
+          });
         });
       }
     },
@@ -2542,8 +3299,11 @@
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[24])}
           <div class="tool-form-card">
-            <p style="color: #cbd5e1; margin-bottom: 1rem;">Generates assessments mapped to Bloom's Taxonomy cognitive levels (Remember, Understand, Apply, Analyze).</p>
-            <button id="btn-gen-assess" class="btn-primary">📐 Generate Diagnostic Assessment</button>
+            <div class="form-group">
+              <label>Topic / Chapter for Bloom's Taxonomy Assessment:</label>
+              <input type="text" id="assess-topic" class="form-input" value="Class 10 Science (Chemical Reactions, Light, Life Processes)" />
+            </div>
+            <button id="btn-gen-assess" class="btn-primary" style="margin-top:0.8rem;">📐 Generate Diagnostic Assessment</button>
           </div>
           <div id="assess-output" class="tool-results-area" style="margin-top: 1.5rem;"></div>
         `;
@@ -2552,20 +3312,41 @@
         const out = container.querySelector("#assess-output");
 
         btn.addEventListener("click", () => {
-          out.innerHTML = `
-            <div class="assess-card">
-              <h3>Bloom's Taxonomy Mapped Assessment Blueprint</h3>
-              <table class="symbols-table" style="margin-top: 1rem;">
-                <thead><tr><th>Cognitive Level</th><th>Target Objective</th><th>Sample Question</th><th>Marks</th></tr></thead>
-                <tbody>
-                  <tr><td><strong>1. Remember</strong></td><td>Recall definitions & formulas</td><td>State the Law of Conservation of Mass.</td><td>1 Mark</td></tr>
-                  <tr><td><strong>2. Understand</strong></td><td>Explain why mechanisms occur</td><td>Why does quicklime slaking release heat?</td><td>2 Marks</td></tr>
-                  <tr><td><strong>3. Apply</strong></td><td>Solve quantitative numericals</td><td>Find image position when u = -25cm, f = -15cm.</td><td>3 Marks</td></tr>
-                  <tr><td><strong>4. Analyze</strong></td><td>Synthesize multi-step processes</td><td>Compare aerobic vs anaerobic respiration pathways.</td><td>5 Marks</td></tr>
-                </tbody>
-              </table>
-            </div>
-          `;
+          const topic = container.querySelector("#assess-topic").value.trim() || "CBSE Class 10 Science";
+          logActivity("Assessment Generator", "Generate", topic);
+
+          function renderAssess(rows, isLive, provider, model) {
+            out.innerHTML = `
+              <div class="assess-card">
+                <div style="margin-bottom:0.5rem;">${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}</div>
+                <h3>Bloom's Taxonomy Mapped Assessment Blueprint</h3>
+                <table class="symbols-table" style="margin-top: 1rem;">
+                  <thead><tr><th>Cognitive Level</th><th>Target Objective</th><th>Sample Question</th><th>Marks</th></tr></thead>
+                  <tbody>
+                    ${rows.map(r => `<tr><td><strong>${window.EDUAI_AI.escapeHtml(r.level)}</strong></td><td>${window.EDUAI_AI.escapeHtml(r.objective)}</td><td>${window.EDUAI_AI.escapeHtml(r.question)}</td><td>${window.EDUAI_AI.escapeHtml(String(r.marks))}</td></tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>`;
+          }
+
+          const fallbackRows = [
+            { level: "1. Remember", objective: "Recall definitions & formulas", question: "State the Law of Conservation of Mass.", marks: "1 Mark" },
+            { level: "2. Understand", objective: "Explain mechanisms", question: "Why does quicklime slaking release heat?", marks: "2 Marks" },
+            { level: "3. Apply", objective: "Solve numericals", question: "Find image position when u = -25cm, f = -15cm.", marks: "3 Marks" },
+            { level: "4. Analyze", objective: "Compare processes", question: "Compare aerobic vs anaerobic respiration pathways.", marks: "5 Marks" }
+          ];
+
+          window.EDUAI_AI.runTool({
+            outputEl: out,
+            loadingText: `Mapping Bloom's Taxonomy assessment for "${topic}"...`,
+            expectJson: true,
+            buildPrompt: () => ({
+              system: "Return ONLY valid JSON: {\"items\":[{\"level\":\"1. Remember|2. Understand|3. Apply|4. Analyze\",\"objective\":\"string\",\"question\":\"string\",\"marks\":\"1 Mark\"}]}. Provide 4 rows.",
+              prompt: `Generate a 4-level Bloom's Taxonomy CBSE diagnostic assessment for: "${topic}".`
+            }),
+            onSuccess: (res) => renderAssess((res.data && res.data.items) || fallbackRows, true, res.provider, res.model),
+            onFallback: () => renderAssess(fallbackRows, false)
+          });
         });
       }
     },
@@ -2576,8 +3357,11 @@
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[25])}
           <div class="tool-form-card">
-            <p style="color: #cbd5e1; margin-bottom: 1rem;">Creates structured step-wise marking rubrics for accurate teacher grading.</p>
-            <button id="btn-gen-rubric" class="btn-primary">⚖️ Generate Grading Rubric</button>
+            <div class="form-group">
+              <label>Enter Question & Marks for Official Step-Wise Rubric:</label>
+              <input type="text" id="rubric-q" class="form-input" value="An object 4 cm high is placed 25 cm in front of a concave mirror of focal length 15 cm. Find image distance and nature. (3 Marks)" />
+            </div>
+            <button id="btn-gen-rubric" class="btn-primary" style="margin-top:0.8rem;">⚖️ Generate Grading Rubric</button>
           </div>
           <div id="rubric-output" class="tool-results-area" style="margin-top: 1.5rem;"></div>
         `;
@@ -2586,20 +3370,41 @@
         const out = container.querySelector("#rubric-output");
 
         btn.addEventListener("click", () => {
-          out.innerHTML = `
-            <div class="rubric-card">
-              <h3>Official CBSE Style Step-Wise Scoring Rubric</h3>
-              <p><strong>Question:</strong> An object 4 cm high is placed 25 cm in front of a concave mirror of focal length 15 cm. Find image distance and nature. (3 Marks)</p>
-              <table class="symbols-table" style="margin-top: 1rem;">
-                <thead><tr><th>Evaluation Step</th><th>Grading Criteria</th><th>Marks</th></tr></thead>
-                <tbody>
-                  <tr><td>Step 1</td><td>Writing mirror formula <code>1/f = 1/v + 1/u</code> with Cartesian signs <code>u = -25cm, f = -15cm</code></td><td>1.0 Mark</td></tr>
-                  <tr><td>Step 2</td><td>Correct algebraic substitution and calculation of <code>v = -37.5 cm</code></td><td>1.0 Mark</td></tr>
-                  <tr><td>Step 3</td><td>Computing magnification <code>m = -1.5</code>, <code>h' = -6 cm</code> and stating nature as <strong>Real & Inverted</strong></td><td>1.0 Mark</td></tr>
-                </tbody>
-              </table>
-            </div>
-          `;
+          const qText = container.querySelector("#rubric-q").value.trim();
+          logActivity("Answer Scheme", "Generate Rubric", qText);
+
+          function renderRubric(steps, isLive, provider, model) {
+            out.innerHTML = `
+              <div class="rubric-card">
+                <div style="margin-bottom:0.5rem;">${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}</div>
+                <h3>Official CBSE Style Step-Wise Scoring Rubric</h3>
+                <p style="margin-top:0.4rem;"><strong>Question:</strong> ${window.EDUAI_AI.escapeHtml(qText)}</p>
+                <table class="symbols-table" style="margin-top: 1rem;">
+                  <thead><tr><th>Evaluation Step</th><th>Grading Criteria</th><th>Marks</th></tr></thead>
+                  <tbody>
+                    ${steps.map(s => `<tr><td><strong>${window.EDUAI_AI.escapeHtml(s.step)}</strong></td><td>${window.EDUAI_AI.escapeHtml(s.criteria)}</td><td>${window.EDUAI_AI.escapeHtml(String(s.marks))}</td></tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>`;
+          }
+
+          const fallbackSteps = [
+            { step: "Step 1", criteria: "Mirror formula 1/f = 1/v + 1/u with Cartesian signs u = -25cm, f = -15cm", marks: "1.0 Mark" },
+            { step: "Step 2", criteria: "Algebraic substitution and v = -37.5 cm", marks: "1.0 Mark" },
+            { step: "Step 3", criteria: "Magnification m = -1.5, h' = -6 cm and Real & Inverted", marks: "1.0 Mark" }
+          ];
+
+          window.EDUAI_AI.runTool({
+            outputEl: out,
+            loadingText: "Creating CBSE step-wise marking rubric...",
+            expectJson: true,
+            buildPrompt: () => ({
+              system: "Return ONLY valid JSON: {\"steps\":[{\"step\":\"Step 1\",\"criteria\":\"exact grading point\",\"marks\":\"1.0 Mark\"}]}.",
+              prompt: `Create a CBSE step-wise marking rubric for: "${qText}".`
+            }),
+            onSuccess: (res) => renderRubric((res.data && res.data.steps) || fallbackSteps, true, res.provider, res.model),
+            onFallback: () => renderRubric(fallbackSteps, false)
+          });
         });
       }
     },
@@ -2610,11 +3415,19 @@
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[26])}
           <div class="tool-form-card">
-            <label>Select Concept to Tier into 3 Pedagogical Levels:</label>
-            <select id="tier-concept" class="form-input" style="margin-top: 0.5rem;">
-              <option value="refraction" selected>Refraction of Light & Snell's Law</option>
-              <option value="photosynthesis">Photosynthesis & Stomatal Regulation</option>
-            </select>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label>Select Preset Concept:</label>
+                <select id="tier-concept" class="form-input">
+                  <option value="Refraction of Light & Snell's Law" selected>Refraction of Light & Snell's Law</option>
+                  <option value="Photosynthesis & Stomatal Regulation">Photosynthesis & Stomatal Regulation</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Or Enter Custom Concept (Live AI):</label>
+                <input type="text" id="tier-custom" class="form-input" placeholder="e.g. Electric Motor, Covalent Bonding..." />
+              </div>
+            </div>
             <button id="btn-gen-tier" class="btn-primary" style="margin-top: 0.8rem;">🪜 Generate 3 Tiered Explanations</button>
           </div>
           <div id="tier-output" class="tool-results-area" style="margin-top: 1.5rem;"></div>
@@ -2624,24 +3437,45 @@
         const out = container.querySelector("#tier-output");
 
         btn.addEventListener("click", () => {
-          out.innerHTML = `
-            <div class="tier-card">
-              <div class="tier-level tier-l1">
-                <h4>🌱 Level 1: Basic (Novice / 5th-Grade Simple)</h4>
-                <p>Light travels slower in thick materials like water or glass than in air. When a beam hits glass at an angle, one side slows down before the other, causing the whole ray to bend—just like a car wheel hitting mud and swerving.</p>
-              </div>
+          const concept = container.querySelector("#tier-custom").value.trim() || container.querySelector("#tier-concept").value;
+          logActivity("3-Tier Explanation", "Generate", concept);
 
-              <div class="tier-level tier-l2" style="margin-top: 1rem;">
-                <h4>📘 Level 2: Intermediate (NCERT Class 10 Standard)</h4>
-                <p>Refraction is the change in direction of light when it passes obliquely from one transparent medium to another with different optical density. The ratio of sine of angle of incidence to sine of angle of refraction is constant (Snell's Law: <code>sin i / sin r = n₂₁</code>).</p>
-              </div>
+          function renderTiers(d, isLive, provider, model) {
+            out.innerHTML = `
+              <div class="tier-card">
+                <div style="margin-bottom:0.8rem;">${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}</div>
+                <div class="tier-level tier-l1">
+                  <h4>🌱 Level 1: Basic (5th-Grade Simple)</h4>
+                  <p>${window.EDUAI_AI.escapeHtml(d.basic)}</p>
+                </div>
+                <div class="tier-level tier-l2" style="margin-top: 1rem;">
+                  <h4>📘 Level 2: Intermediate (NCERT Class 10 Standard)</h4>
+                  <p>${window.EDUAI_AI.escapeHtml(d.intermediate)}</p>
+                </div>
+                <div class="tier-level tier-l3" style="margin-top: 1rem;">
+                  <h4>🚀 Level 3: Advanced (Olympiad / Mechanistic Depth)</h4>
+                  <p>${window.EDUAI_AI.escapeHtml(d.advanced)}</p>
+                </div>
+              </div>`;
+          }
 
-              <div class="tier-level tier-l3" style="margin-top: 1rem;">
-                <h4>🚀 Level 3: Advanced (Olympiad / Mechanistic Depth)</h4>
-                <p>Governed by Fermat's Principle of Least Time: Light takes the path that minimizes total optical transit time. As wave phase velocity drops according to <code>v = c / n</code>, wave-front geometry bends, yielding Snell's law invariant across the phase boundary.</p>
-              </div>
-            </div>
-          `;
+          const fallback = {
+            basic: "Light travels slower in thick materials like water or glass than in air. Hitting glass at an angle bends the ray like a car wheel hitting mud.",
+            intermediate: "Refraction is the bending of light when passing obliquely from one transparent medium to another. Snell's Law: sin(i)/sin(r) = n21.",
+            advanced: "Governed by Fermat's Principle of Least Time: phase velocity drops as v = c/n, tilting the wavefront across the boundary."
+          };
+
+          window.EDUAI_AI.runTool({
+            outputEl: out,
+            loadingText: `Generating 3-tier explanations for "${concept}"...`,
+            expectJson: true,
+            buildPrompt: () => ({
+              system: "Return ONLY valid JSON: {\"basic\":\"5th-grade intuitive explanation\",\"intermediate\":\"NCERT Class 10 board-standard explanation\",\"advanced\":\"Olympiad/mechanistic depth explanation\"}.",
+              prompt: `Generate 3 pedagogical levels for concept: "${concept}".`
+            }),
+            onSuccess: (res) => renderTiers(res.data || fallback, true, res.provider, res.model),
+            onFallback: () => renderTiers(fallback, false)
+          });
         });
       }
     },
@@ -2675,57 +3509,74 @@
         const routeBtn = container.querySelector("#btn-central-route");
         const res = container.querySelector("#central-dispatch-results");
 
-        function routeQuery(text) {
-          const q = (text || qInput.value).toLowerCase().trim();
-          if (!q) return;
-
-          logActivity("Central AI", "Intent Dispatch", q);
-
-          let targetId = 1;
-          let rationale = "";
-
-          if (q.includes("pyq") || q.includes("previous year") || q.includes("past paper")) {
-            targetId = 1;
-            rationale = "Your request asks for past board exam questions. Directing you to Tool #1 (PYQ Finder).";
-          } else if (q.includes("revise first") || q.includes("pareto") || q.includes("priority") || q.includes("80/20")) {
-            targetId = 2;
-            rationale = "Your request seeks revision prioritization. Directing you to Tool #2 (80/20 Study Optimizer).";
-          } else if (q.includes("check my answer") || q.includes("evaluate") || q.includes("grade")) {
-            targetId = 5;
-            rationale = "Your request involves written response evaluation. Directing you to Tool #5 (Answer Evaluator).";
-          } else if (q.includes("exam") || q.includes("test") || q.includes("paper")) {
-            targetId = 6;
-            rationale = "Your request asks to generate an examination paper. Directing you to Tool #6 (Question Paper Generator).";
-          } else if (q.includes("lesson plan")) {
-            targetId = 20;
-            rationale = "Your request asks for teacher lesson preparation. Directing you to Tool #20 (Lesson Plan Generator).";
-          } else if (q.includes("quiz")) {
-            targetId = 4;
-            rationale = "Your request asks for interactive knowledge testing. Directing you to Tool #4 (Smart Quiz).";
-          } else {
-            targetId = 3;
-            rationale = "Your request asks for pedagogical explanation. Directing you to Tool #3 (AI Personal Tutor).";
+        function fallbackRoute(qLower) {
+          let targetId = 3;
+          let rationale = "Directing you to Tool #3 (AI Personal Tutor).";
+          if (qLower.includes("pyq") || qLower.includes("previous year") || qLower.includes("past paper")) {
+            targetId = 1; rationale = "Asks for past board exam questions → Tool #1 (PYQ Finder).";
+          } else if (qLower.includes("revise first") || qLower.includes("pareto") || qLower.includes("priority") || qLower.includes("80/20")) {
+            targetId = 2; rationale = "Seeks revision prioritization → Tool #2 (80/20 Study Optimizer).";
+          } else if (qLower.includes("check my answer") || qLower.includes("evaluate") || qLower.includes("grade")) {
+            targetId = 5; rationale = "Written response evaluation → Tool #5 (Answer Evaluator).";
+          } else if (qLower.includes("exam") || qLower.includes("test") || qLower.includes("paper")) {
+            targetId = 6; rationale = "Generate exam paper → Tool #6 (Question Paper Generator).";
+          } else if (qLower.includes("lesson plan")) {
+            targetId = 20; rationale = "Teacher lesson preparation → Tool #20 (Lesson Plan Generator).";
+          } else if (qLower.includes("quiz")) {
+            targetId = 4; rationale = "Interactive testing → Tool #4 (Smart Quiz).";
           }
+          return { targetId, rationale, directAnswer: "" };
+        }
 
-          const targetModule = MODULE_DIRECTORY.find(m => m.id === targetId);
-
+        function renderDispatch({ targetId, rationale, directAnswer, isLive, provider, model }) {
+          const targetModule = MODULE_DIRECTORY.find(m => m.id === targetId) || MODULE_DIRECTORY[2];
           res.innerHTML = `
             <div class="dispatch-card">
               <div class="dispatch-head">
                 <span class="tag-meta">🤖 Central AI Dispatcher</span>
-                <span class="tag-verified">Intent Matched</span>
+                ${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}
               </div>
-              <p style="margin: 0.8rem 0; font-size: 1.05rem;"><strong>Target Module:</strong> ${targetModule.icon} ${targetModule.name}</p>
-              <p style="color: #cbd5e1; line-height: 1.5;">${rationale}</p>
+              <p style="margin: 0.8rem 0; font-size: 1.05rem;"><strong>Recommended Tool:</strong> ${targetModule.icon} ${targetModule.name} (#${targetModule.id})</p>
+              <p style="color: #cbd5e1; line-height: 1.5;">${window.EDUAI_AI.escapeHtml(rationale)}</p>
+              ${directAnswer ? `<div class="ai-rich-body" style="margin-top:0.9rem; padding:0.9rem; background:rgba(0,0,0,0.22); border-radius:10px;">${window.EDUAI_AI.markdownToHtml(directAnswer)}</div>` : ''}
               <button id="btn-launch-dispatched" class="btn-primary" style="margin-top: 1rem;">
                 🚀 Open ${targetModule.name} Now →
               </button>
             </div>
           `;
-
           res.querySelector("#btn-launch-dispatched").addEventListener("click", () => {
-            if (window.EDUAI && window.EDUAI.selectModule) {
-              window.EDUAI.selectModule(targetId);
+            if (window.EDUAI && window.EDUAI.selectModule) window.EDUAI.selectModule(targetModule.id);
+          });
+        }
+
+        function routeQuery(text) {
+          const rawQ = (text || qInput.value).trim();
+          if (!rawQ) return;
+          logActivity("Central AI", "Intent Dispatch", rawQ);
+
+          window.EDUAI_AI.runTool({
+            outputEl: res,
+            loadingText: "Classifying intent across 31 tools and preparing response...",
+            expectJson: true,
+            buildPrompt: () => ({
+              system: `You are EDUAI Central Dispatcher. Available modules: ${MODULE_DIRECTORY.map(m => `${m.id}:${m.name}`).join(", ")}. Return ONLY valid JSON: {"targetId": number, "rationale": "1 sentence why this tool fits", "directAnswer": "helpful 2-4 sentence direct answer or guidance"}.`,
+              prompt: rawQ
+            }),
+            onSuccess: (aiRes) => {
+              const d = aiRes.data || {};
+              const fb = fallbackRoute(rawQ.toLowerCase());
+              renderDispatch({
+                targetId: typeof d.targetId === "number" ? d.targetId : fb.targetId,
+                rationale: d.rationale || fb.rationale,
+                directAnswer: d.directAnswer || "",
+                isLive: true,
+                provider: aiRes.provider,
+                model: aiRes.model
+              });
+            },
+            onFallback: () => {
+              const fb = fallbackRoute(rawQ.toLowerCase());
+              renderDispatch({ ...fb, isLive: false });
             }
           });
         }

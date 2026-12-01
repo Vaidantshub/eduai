@@ -158,6 +158,16 @@
       });
     }
 
+    // AI Key Settings Modal button
+    const aiKeyBtn = document.getElementById("btn-ai-key");
+    if (aiKeyBtn && window.EDUAI_AI) {
+      aiKeyBtn.addEventListener("click", () => {
+        window.EDUAI_AI.openSettingsModal();
+        playClick();
+      });
+      window.EDUAI_AI.updateStatusUI();
+    }
+
     // Sound toggle button
     const soundBtn = document.getElementById("btn-sound");
     if (soundBtn) {
