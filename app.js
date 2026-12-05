@@ -287,12 +287,30 @@
       }
     });
 
-    // Mount ElectricLogo on Hero & Navbar
-    if (window.EDUAI_FX && window.EDUAI_FX.mountElectricLogo) {
-      const heroLogo = document.getElementById("hero-electric-logo");
+    // Mount ElectricLogo on Navbar + TechText on Hero
+    if (window.EDUAI_FX) {
+      const heroTech = document.getElementById("hero-tech-text");
+      if (heroTech && window.EDUAI_FX.mountTechText) {
+        window.EDUAI_FX.mountTechText(heroTech, {
+          text: "EDUAI",
+          fontWeight: 800,
+          fontSize: 150,
+          color: "#38bdf8",
+          splitAt: 3,
+          splitColor: "#10b981",
+          accentColor: "#34d399",
+          dashLength: 4,
+          dashGap: 2,
+          specks: 15,
+          clickKick: true,
+          draggable: true,
+          sweep: true
+        });
+      }
       const navLogo = document.getElementById("nav-electric-logo");
-      if (heroLogo) window.EDUAI_FX.mountElectricLogo(heroLogo, { color: "#ecc7ff", glowColor: "#ad6dff", strands: 4 });
-      if (navLogo) window.EDUAI_FX.mountElectricLogo(navLogo, { color: "#ffd9a6", glowColor: "#ad6dff", strands: 3 });
+      if (navLogo && window.EDUAI_FX.mountElectricLogo) {
+        window.EDUAI_FX.mountElectricLogo(navLogo, { color: "#38bdf8", glowColor: "#10b981", strands: 3 });
+      }
     }
 
     // Populate sidebar

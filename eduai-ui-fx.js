@@ -1048,10 +1048,432 @@
     };
   }
 
+  // ── 5. TechText (Interactive Canvas Wordmark: Hover Outlines + Spring Kick + Drag)
+  function mountTechText(container, opts = {}) {
+    if (!container) return null;
+    const {
+      text = "EDUAI",
+      fontFamily = "'Poppins', 'Outfit', ui-sans-serif, system-ui, sans-serif",
+      fontWeight = 800,
+      fontSize = 150,
+      letterSpacing = -0.04,
+      color = "#e0f2fe",
+      splitAt = 3,
+      splitColor = "#10b981",
+      accentColor = "#38bdf8",
+      dashLength = 4,
+      dashGap = 2,
+      strokeWidth = 1.6,
+      specks = 15,
+      clickKick = true,
+      draggable = true,
+      bounce = 0.4,
+      sweep = true,
+      speed = 1
+    } = opts;
+
+    container.classList.add("tech-text");
+    container.setAttribute("role", "img");
+    container.setAttribute("aria-label", text);
+
+    const canvas = document.createElement("canvas");
+    canvas.className = "tech-text-canvas";
+    container.replaceChildren(canvas);
+
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    const scratch = document.createElement("canvas");
+    const sctx = scratch.getContext && scratch.getContext("2d");
+    if (!ctx || !sctx) {
+      container.textContent = text;
+      return { destroy() {} };
+    }
+
+    const SPRING = 320;
+    const KICK_DECAY = 0.62;
+    const LABEL_FONT = "10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    const reduced = REDUCED_MOTION();
+    const approach = (c, target, dt, sec) => c + (target - c) * (1 - Math.exp(-dt / sec));
+    const clamp01 = v => Math.min(1, Math.max(0, Number(v) || 0));
+    function noise() {
+      let h = 2166136261;
+      for (let i = 0; i < arguments.length; i++) {
+        h = Math.imul(h ^ (arguments[i] | 0), 16777619);
+        h ^= h >>> 13;
+        h = Math.imul(h, 0x5bd1e995);
+        h ^= h >>> 15;
+      }
+      return (h >>> 0) / 4294967296;
+    }
+
+    let width = 1;
+    let height = 1;
+    let dpr = 1;
+    let raf = 0;
+    let alive = true;
+    let layoutKey = "";
+    let sizeDirty = true;
+    let word = null;
+    let glyphs = [];
+    let clock = 0;
+    let pulse = 0;
+    let dragging = -1;
+    const kicks = [];
+    const press = { x: 0, y: 0, time: 0, index: -1 };
+    const pointer = { x: 0, y: 0, inside: false };
+    const grab = { x: 0, y: 0 };
+    const lens = { x: 0, y: 0 };
+    const frame = { x1: 0, y1: 0, x2: 0, y2: 0, alpha: 0, index: -1 };
+
+    function setFont(target, size) {
+      target.font = `${fontWeight} ${size}px ${fontFamily}`;
+      if ("letterSpacing" in target) target.letterSpacing = `${letterSpacing * size}px`;
+      target.textAlign = "left";
+      target.textBaseline = "alphabetic";
+    }
+
+    function sprite(view, glyph, stroke, ink) {
+      const pad = Math.ceil(strokeWidth * 2 + 4);
+      const left = glyph.box.x1 - pad;
+      const top = glyph.box.y1 - pad;
+      const w = glyph.box.x2 - glyph.box.x1 + pad * 2;
+      const h = glyph.box.y2 - glyph.box.y1 + pad * 2;
+      const img = document.createElement("canvas");
+      img.width = Math.max(1, Math.ceil(w * dpr));
+      img.height = Math.max(1, Math.ceil(h * dpr));
+      const c = img.getContext("2d");
+      if (!c) return { image: img, left, top };
+      c.setTransform(dpr, 0, 0, dpr, -left * dpr, -top * dpr);
+      setFont(c, view.size);
+      if (stroke) {
+        c.lineJoin = "round";
+        c.lineWidth = strokeWidth * 2;
+        c.lineCap = "butt";
+        c.strokeStyle = ink;
+        c.setLineDash([Math.max(1, dashLength), Math.max(1, dashGap)]);
+        c.strokeText(glyph.char, glyph.x, view.baseline);
+        c.setLineDash([]);
+        c.globalCompositeOperation = "destination-out";
+        c.fillStyle = "#000";
+        c.fillText(glyph.char, glyph.x, view.baseline);
+        c.globalCompositeOperation = "source-over";
+      } else {
+        c.fillStyle = ink;
+        c.fillText(glyph.char, glyph.x, view.baseline);
+      }
+      return { image: img, left, top };
+    }
+
+    function ensureLayout() {
+      const key = `${text}|${width}|${height}|${dpr}`;
+      if (key === layoutKey && word) return word;
+      layoutKey = key;
+      setFont(sctx, fontSize);
+      let m = sctx.measureText(text);
+      const fit = Math.min(
+        1,
+        (width * 0.9) / Math.max((m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || m.width || 1), 1),
+        (height * 0.72) / Math.max((m.actualBoundingBoxAscent || fontSize * 0.75) + (m.actualBoundingBoxDescent || fontSize * 0.2), 1)
+      );
+      const size = Math.max(36, fontSize * fit);
+      setFont(sctx, size);
+      m = sctx.measureText(text);
+      const inkW = (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || m.width || size * 2);
+      const inkH = (m.actualBoundingBoxAscent || size * 0.72) + (m.actualBoundingBoxDescent || size * 0.16);
+      const x = (width - inkW) / 2 + (m.actualBoundingBoxLeft || 0);
+      const baseline = (height - inkH) / 2 + (m.actualBoundingBoxAscent || size * 0.72);
+      word = {
+        size,
+        baseline,
+        left: x - (m.actualBoundingBoxLeft || 0),
+        right: x + (m.actualBoundingBoxRight || inkW),
+        top: baseline - (m.actualBoundingBoxAscent || size * 0.72),
+        bottom: baseline + (m.actualBoundingBoxDescent || size * 0.16)
+      };
+
+      const prev = glyphs;
+      glyphs = [];
+      let prefix = "";
+      Array.from(text).forEach((char, i) => {
+        prefix += char;
+        const own = sctx.measureText(char);
+        const gx = x + sctx.measureText(prefix).width - own.width;
+        if (!char.trim()) return;
+        const ink = i >= splitAt ? splitColor : color;
+        const base = {
+          char,
+          x: gx,
+          box: {
+            x1: gx - (own.actualBoundingBoxLeft || 0),
+            y1: baseline - (own.actualBoundingBoxAscent || size * 0.72),
+            x2: gx + (own.actualBoundingBoxRight || own.width),
+            y2: baseline + (own.actualBoundingBoxDescent || size * 0.12)
+          }
+        };
+        const kept = prev[glyphs.length];
+        glyphs.push({
+          ...base,
+          offset: kept && kept.char === char ? kept.offset : { x: 0, y: 0 },
+          velocity: kept && kept.char === char ? kept.velocity : { x: 0, y: 0 },
+          outline: kept && kept.char === char ? kept.outline : 0,
+          index: i,
+          fill: sprite(word, base, false, ink),
+          dashes: sprite(word, base, true, accentColor)
+        });
+      });
+      return word;
+    }
+
+    function glyphAt(x, y) {
+      if (!word || y < word.top - 24 || y > word.bottom + 24) return -1;
+      let best = -1;
+      let bestDist = Infinity;
+      glyphs.forEach((g, i) => {
+        const x1 = g.box.x1 + g.offset.x;
+        const x2 = g.box.x2 + g.offset.x;
+        const d = x < x1 ? x1 - x : x > x2 ? x - x2 : 0;
+        if (d < bestDist) { bestDist = d; best = i; }
+      });
+      return bestDist < 28 ? best : -1;
+    }
+
+    function crisp(v) { return (Math.round(v * dpr) + 0.5) / dpr; }
+
+    function perimeterPoint(dist, w, h) {
+      let d = ((dist % (2 * (w + h))) + 2 * (w + h)) % (2 * (w + h));
+      if (d < w) return [frame.x1 + d, frame.y1, 0, -1];
+      d -= w;
+      if (d < h) return [frame.x2, frame.y1 + d, 1, 0];
+      d -= h;
+      if (d < w) return [frame.x2 - d, frame.y2, 0, 1];
+      d -= w;
+      return [frame.x1, frame.y2 - d, -1, 0];
+    }
+
+    function drawFrame() {
+      const g = glyphs[frame.index];
+      if (!g || frame.alpha < 0.01) return;
+      const a = frame.alpha;
+      const x1 = crisp(frame.x1);
+      const y1 = crisp(frame.y1);
+      const x2 = crisp(frame.x2);
+      const y2 = crisp(frame.y2);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = accentColor;
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.rect(x1, y1, x2 - x1, y2 - y1);
+      ctx.globalAlpha = 0.5 * a;
+      ctx.stroke();
+
+      ctx.beginPath();
+      [[x1, y1], [x2, y1], [x2, y2], [x1, y2]].forEach(([cx, cy]) => {
+        ctx.rect(Math.round(cx) - 2, Math.round(cy) - 2, 5, 5);
+      });
+      ctx.globalAlpha = 0.95 * a;
+      ctx.fill();
+
+      if (specks > 0) {
+        const w = frame.x2 - frame.x1;
+        const h = frame.y2 - frame.y1;
+        if (w >= 2 && h >= 2) {
+          const perim = 2 * (w + h);
+          const seed = frame.index + 1;
+          for (let k = 0; k < specks; k++) {
+            const period = 0.5 + noise(seed, k, 11) * 1.2;
+            const t = pulse / period + noise(seed, k, 17);
+            const cycle = Math.floor(t);
+            const life = t - cycle;
+            if (life > 0.7) continue;
+            const [px, py, nx, ny] = perimeterPoint(noise(seed, k, cycle) * perim, w, h);
+            const sz = noise(seed, k, cycle, 2) < 0.65 ? 3 : 5;
+            const out = 4 + Math.floor(noise(seed, k, cycle, 1) * 5) * 3;
+            ctx.globalAlpha = a * (0.35 + 0.55 * noise(seed, k, cycle, 3));
+            ctx.fillRect(Math.round(px + nx * out - sz / 2), Math.round(py + ny * out - sz / 2), sz, sz);
+          }
+        }
+      }
+
+      ctx.font = LABEL_FONT;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "bottom";
+      ctx.globalAlpha = 0.72 * a;
+      ctx.fillText(`${g.char}  ${Math.round(g.box.x2 - g.box.x1)}×${Math.round(g.box.y2 - g.box.y1)}`, Math.round(frame.x1), Math.round(frame.y1) - 6);
+      ctx.globalAlpha = 1;
+    }
+
+    function kick(idx) {
+      const strength = (word ? word.size : 120) * 11;
+      kicks.push({ index: idx, at: pulse, velocity: strength });
+      for (let d = 1; d < glyphs.length; d++) {
+        const vel = strength * Math.pow(KICK_DECAY, d);
+        if (vel < 30) break;
+        [idx - d, idx + d].forEach(j => {
+          if (j >= 0 && j < glyphs.length) kicks.push({ index: j, at: pulse + d * 0.055, velocity: vel });
+        });
+      }
+      wake();
+    }
+
+    let last = performance.now();
+    function tick(now) {
+      raf = 0;
+      if (!alive) return;
+      if (sizeDirty) {
+        sizeDirty = false;
+        width = Math.max(240, container.clientWidth || 560);
+        height = Math.max(100, container.clientHeight || 180);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      const view = ensureLayout();
+      const damping = 2 * Math.sqrt(SPRING) * (1 - clamp01(bounce) * 0.96);
+
+      const sweeping = sweep && !reduced && !pointer.inside && dragging < 0;
+      if (sweeping) clock += dt * speed;
+      pulse += dt;
+      const targetX = sweeping ? view.left + (view.right - view.left) * (0.5 - 0.5 * Math.cos(clock * 0.45)) : pointer.x;
+      const targetY = sweeping ? view.top + (view.bottom - view.top) * 0.5 : pointer.y;
+      const active = pointer.inside || sweeping || dragging >= 0;
+      if (active) {
+        const lag = pointer.inside ? 0.05 : 0.22;
+        lens.x = approach(lens.x || targetX, targetX, dt, lag);
+        lens.y = approach(lens.y || targetY, targetY, dt, lag);
+      }
+
+      for (let k = kicks.length - 1; k >= 0; k--) {
+        if (kicks[k].at > pulse) continue;
+        const g = glyphs[kicks[k].index];
+        if (g) g.velocity.y -= kicks[k].velocity;
+        kicks.splice(k, 1);
+      }
+
+      let moving = false;
+      glyphs.forEach((g, i) => {
+        if (i === dragging) {
+          g.offset.x = approach(g.offset.x, pointer.x - grab.x, dt, 0.03);
+          g.offset.y = approach(g.offset.y, pointer.y - grab.y, dt, 0.03);
+          g.velocity.x = 0; g.velocity.y = 0;
+          moving = true;
+          return;
+        }
+        if (Math.abs(g.offset.x) < 0.05 && Math.abs(g.offset.y) < 0.05 && Math.hypot(g.velocity.x, g.velocity.y) < 0.5) {
+          g.offset.x = 0; g.offset.y = 0; g.velocity.x = 0; g.velocity.y = 0;
+          return;
+        }
+        g.velocity.x += (-SPRING * g.offset.x - damping * g.velocity.x) * dt;
+        g.velocity.y += (-SPRING * g.offset.y - damping * g.velocity.y) * dt;
+        g.offset.x += g.velocity.x * dt;
+        g.offset.y += g.velocity.y * dt;
+        moving = true;
+      });
+
+      const focus = dragging >= 0 ? dragging : active ? glyphAt(lens.x, lens.y) : -1;
+      if (focus >= 0) {
+        const g = glyphs[focus];
+        const bx1 = g.box.x1 + g.offset.x - 6;
+        const by1 = g.box.y1 + g.offset.y - 6;
+        const bx2 = g.box.x2 + g.offset.x + 6;
+        const by2 = g.box.y2 + g.offset.y + 6;
+        if (frame.index < 0 || frame.alpha < 0.02) {
+          frame.x1 = bx1; frame.y1 = by1; frame.x2 = bx2; frame.y2 = by2;
+        }
+        const glide = focus === dragging ? 0.02 : 0.08;
+        frame.x1 = approach(frame.x1, bx1, dt, glide);
+        frame.y1 = approach(frame.y1, by1, dt, glide);
+        frame.x2 = approach(frame.x2, bx2, dt, glide);
+        frame.y2 = approach(frame.y2, by2, dt, glide);
+        frame.index = focus;
+      }
+      frame.alpha = approach(frame.alpha, focus >= 0 ? 1 : 0, dt, 0.1);
+
+      glyphs.forEach((g, i) => {
+        const target = i === focus && i !== dragging ? 1 : 0;
+        g.outline = approach(g.outline, target, dt, 0.09);
+        if (Math.abs(g.outline - target) > 0.002) moving = true;
+      });
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      glyphs.forEach(g => {
+        if (g.outline < 0.999) {
+          ctx.globalAlpha = 1 - g.outline;
+          ctx.drawImage(g.fill.image, Math.round((g.fill.left + g.offset.x) * dpr), Math.round((g.fill.top + g.offset.y) * dpr));
+        }
+        if (g.outline > 0.001) {
+          ctx.globalAlpha = g.outline;
+          ctx.drawImage(g.dashes.image, Math.round((g.dashes.left + g.offset.x) * dpr), Math.round((g.dashes.top + g.offset.y) * dpr));
+        }
+        ctx.globalAlpha = 1;
+      });
+      drawFrame();
+
+      if (active || moving || kicks.length > 0) raf = requestAnimationFrame(tick);
+    }
+
+    function wake() {
+      if (!raf && alive) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    }
+
+    function locate(e) {
+      const r = container.getBoundingClientRect();
+      pointer.x = e.clientX - r.left;
+      pointer.y = e.clientY - r.top;
+    }
+    container.addEventListener("pointermove", e => { locate(e); pointer.inside = true; wake(); }, { passive: true });
+    container.addEventListener("pointerleave", () => { if (dragging < 0) { pointer.inside = false; wake(); } }, { passive: true });
+    container.addEventListener("pointerdown", e => {
+      locate(e);
+      pointer.inside = true;
+      const idx = glyphAt(pointer.x, pointer.y);
+      press.x = pointer.x; press.y = pointer.y; press.time = performance.now(); press.index = idx;
+      if (draggable && idx >= 0) {
+        dragging = idx;
+        grab.x = pointer.x - glyphs[idx].offset.x;
+        grab.y = pointer.y - glyphs[idx].offset.y;
+      }
+      wake();
+    }, { passive: true });
+    window.addEventListener("pointerup", e => {
+      if (dragging >= 0) dragging = -1;
+      if (press.index >= 0 && clickKick && !reduced && performance.now() - press.time < 450) {
+        const r = container.getBoundingClientRect();
+        if (Math.hypot(e.clientX - r.left - press.x, e.clientY - r.top - press.y) < 6) kick(press.index);
+      }
+      press.index = -1;
+      wake();
+    }, { passive: true });
+
+    let ro = null;
+    if (typeof ResizeObserver === "function") {
+      ro = new ResizeObserver(() => { sizeDirty = true; wake(); });
+      ro.observe(container);
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => { layoutKey = ""; wake(); });
+    }
+    wake();
+
+    return {
+      destroy() {
+        alive = false;
+        cancelAnimationFrame(raf);
+        if (ro) ro.disconnect();
+      }
+    };
+  }
+
   window.EDUAI_FX = {
     mountElectricLogo,
     mountLatticeLoader,
     mountVoiceOrb,
-    mountPromptBar
+    mountPromptBar,
+    mountTechText
   };
 })(window);
