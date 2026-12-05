@@ -2182,8 +2182,18 @@
           ${renderToolHeader(MODULE_DIRECTORY[12])}
           <div class="tool-form-card" style="text-align: center;">
             <div class="voice-status-indicator" id="voice-status">
-              <span class="mic-icon" id="mic-icon">🎙️</span>
-              <p id="voice-status-text">Microphone Ready. Speak or type your question below.</p>
+              <div class="voice-ball-shell">
+                <div id="voice-agent-ball" class="voice-ball-stage" title="Click or hover over the CrystalizedBall Voice Agent"></div>
+                <select id="voice-ball-preset" class="form-input" style="max-width:170px; font-size:0.78rem; padding:0.3rem 0.6rem;">
+                  <option value="aurora" selected>✨ Aurora Core</option>
+                  <option value="plasma">💜 Plasma Core</option>
+                  <option value="abyss">💙 Abyss Core</option>
+                  <option value="ember">🧡 Ember Core</option>
+                  <option value="frost">❄️ Frost Core</option>
+                  <option value="solar">☀️ Solar Core</option>
+                </select>
+              </div>
+              <p id="voice-status-text" style="margin-top:0.65rem;">Voice Agent Ready. Speak or type your question below.</p>
             </div>
 
             <div style="margin: 1rem auto 0; max-width: 600px; display:flex; gap:0.5rem; justify-content:center; align-items:center; flex-wrap:wrap;">
@@ -2221,6 +2231,18 @@
         const transcript = container.querySelector("#voice-transcript");
         const out = container.querySelector("#voice-output");
 
+        let voiceBall = null;
+        const ballStage = container.querySelector("#voice-agent-ball");
+        const ballPresetSel = container.querySelector("#voice-ball-preset");
+        if (window.EDUAI_FX && window.EDUAI_FX.mountCrystalizedBall && ballStage) {
+          voiceBall = window.EDUAI_FX.mountCrystalizedBall(ballStage, { preset: "aurora", size: 0.74, interactive: true });
+          if (ballPresetSel) {
+            ballPresetSel.addEventListener("change", () => {
+              if (voiceBall) voiceBall.setPreset(ballPresetSel.value);
+            });
+          }
+        }
+
         let recognition = null;
         if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
           const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2236,13 +2258,16 @@
           recognition.onstart = () => {
             statusText.textContent = "Listening... Speak your question clearly into your microphone.";
             statusText.style.color = "var(--sun-gold)";
+            if (voiceBall) { voiceBall.setSurge(0.75); voiceBall.kick(0.7); }
           };
           recognition.onresult = (e) => {
             const text = Array.from(e.results).map(r => r[0].transcript).join("");
             transcript.value = text;
+            if (voiceBall) voiceBall.setSurge(0.9);
           };
           recognition.onend = () => {
             statusText.style.color = "";
+            if (voiceBall) voiceBall.setSurge(0);
             if (transcript.value.trim()) {
               statusText.textContent = "Speech captured! Solving and speaking answer...";
               processVoiceQuery(transcript.value.trim());
@@ -2314,6 +2339,9 @@
                 window.speechSynthesis.cancel();
                 const utter = new SpeechSynthesisUtterance(spokenText);
                 utter.rate = 0.96;
+                utter.onstart = () => { if (voiceBall) voiceBall.setSurge(0.85); };
+                utter.onend = () => { if (voiceBall) voiceBall.setSurge(0); };
+                utter.onerror = () => { if (voiceBall) voiceBall.setSurge(0); };
                 window.speechSynthesis.speak(utter);
               }
             }
@@ -2322,6 +2350,7 @@
             out.querySelector("#btn-replay-audio").addEventListener("click", speak);
             out.querySelector("#btn-stop-audio").addEventListener("click", () => {
               if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+              if (voiceBall) voiceBall.setSurge(0);
             });
           }
 

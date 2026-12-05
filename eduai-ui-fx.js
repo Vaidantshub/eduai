@@ -1469,11 +1469,258 @@
     };
   }
 
+  // ── 6. CrystalizedBall (Interactive Plasma Rim + Sparkling Dust Sphere)
+  function mountCrystalizedBall(container, opts = {}) {
+    if (!container) return null;
+    const PRESETS = {
+      plasma:  { color: "#F25BD0", rgb: [242, 91, 208],  strands: 6, crackle: 0.85 },
+      aurora:  { color: "#5CFFC8", rgb: [92, 255, 200],  strands: 5, crackle: 0.65 },
+      nebula:  { color: "#9478FF", rgb: [148, 120, 255], strands: 6, crackle: 0.95 },
+      ember:   { color: "#FF8A2A", rgb: [255, 138, 42],  strands: 5, crackle: 0.9 },
+      frost:   { color: "#BFE6FF", rgb: [191, 230, 255], strands: 4, crackle: 0.35 },
+      solar:   { color: "#FFD36E", rgb: [255, 211, 110], strands: 6, crackle: 0.7 },
+      abyss:   { color: "#3F7BFF", rgb: [63, 123, 255],  strands: 5, crackle: 0.6 }
+    };
+    let preset = PRESETS[opts.preset] || PRESETS.aurora;
+    const sizeFrac = opts.size || 0.74;
+    const interactive = opts.interactive !== false;
+    const dustTotal = Math.min(260, Math.max(80, Math.round((opts.particleCount || 15000) / 70)));
+
+    container.classList.add("crystalized-ball");
+    const canvas = document.createElement("canvas");
+    canvas.style.cssText = "display:block;width:100%;height:100%;border-radius:inherit;";
+    canvas.setAttribute("aria-hidden", "true");
+    container.replaceChildren(canvas);
+
+    const ctx = canvas.getContext && canvas.getContext("2d");
+    if (!ctx) return { setSurge() {}, setPreset() {}, kick() {}, destroy() {} };
+
+    let w = 200;
+    let h = 200;
+    let dpr = 1;
+    let raf = 0;
+    let alive = true;
+    let rimTime = 0;
+    let surge = 0;
+    let externalSurge = 0;
+    const pointer = { x: 0, y: 0, vx: 0, vy: 0, inside: false };
+    const sparks = [];
+
+    const dust = Array.from({ length: dustTotal }, (_, i) => {
+      const a = (i * 2.399963) % (Math.PI * 2);
+      const r = Math.sqrt((i + 0.5) / dustTotal) * 0.92;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r * 0.85 + 0.08;
+      return {
+        hx: x,
+        hy: y,
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        z: Math.sin(i * 1.7),
+        sz: (i % 5 === 0 ? 2.4 : 1.5),
+        phase: i * 0.618,
+        speed: 0.35 + (i % 7) * 0.09
+      };
+    });
+
+    function resize() {
+      w = Math.max(96, container.clientWidth || 210);
+      h = Math.max(96, container.clientHeight || 210);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function spawnArc(angle, str) {
+      if (sparks.length >= 6) return;
+      sparks.push({
+        a: angle,
+        span: (0.08 + Math.random() * 0.14) * (Math.random() < 0.5 ? -1 : 1),
+        life: 0,
+        dur: 0.22 + Math.random() * 0.2,
+        str: str || 1
+      });
+    }
+
+    function kickBall(strength = 0.9) {
+      surge = Math.max(surge, strength);
+      spawnArc(Math.random() * Math.PI * 2, 1.3);
+      spawnArc(Math.random() * Math.PI * 2, 1.1);
+      dust.forEach((d, idx) => {
+        d.vx += (Math.cos(idx) * 0.4 + (Math.random() - 0.5) * 0.6) * strength;
+        d.vy -= (0.3 + Math.random() * 0.7) * strength;
+      });
+    }
+
+    if (interactive) {
+      canvas.addEventListener("pointermove", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const nx = e.clientX - rect.left;
+        const ny = e.clientY - rect.top;
+        pointer.vx = nx - pointer.x;
+        pointer.vy = ny - pointer.y;
+        pointer.x = nx;
+        pointer.y = ny;
+        pointer.inside = true;
+      }, { passive: true });
+      canvas.addEventListener("pointerleave", () => { pointer.inside = false; }, { passive: true });
+      canvas.addEventListener("pointerdown", () => { kickBall(1.0); }, { passive: true });
+    }
+
+    let ro = null;
+    if (typeof ResizeObserver === "function") {
+      ro = new ResizeObserver(resize);
+      ro.observe(container);
+    }
+    resize();
+
+    const reduced = REDUCED_MOTION();
+    let prev = performance.now();
+    function frame(now) {
+      if (!alive) return;
+      raf = requestAnimationFrame(frame);
+      if (document.hidden) return;
+      const dt = Math.min(0.05, Math.max(0.004, (now - prev) / 1000));
+      prev = now;
+
+      surge *= Math.exp(-dt / 0.8);
+      const energy = Math.max(surge, externalSurge);
+      const pace = reduced ? 0.12 : 1 + energy * 1.4;
+      rimTime += dt * 1.8 * pace;
+
+      const cx = w / 2;
+      const cy = h / 2;
+      const R = (Math.min(w, h) * sizeFrac) / 2;
+      const [r, g, b] = preset.rgb;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Interior plasma haze pooling inside glass
+      const poolGrad = ctx.createRadialGradient(cx, cy + R * 0.3, R * 0.1, cx, cy, R * 1.15);
+      poolGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(0.22 + energy * 0.16).toFixed(3)})`);
+      poolGrad.addColorStop(0.7, `rgba(${r}, ${g}, ${b}, ${(0.08 + energy * 0.08).toFixed(3)})`);
+      poolGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      ctx.fillStyle = poolGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stirring / rising dust inside sphere
+      const mx = (pointer.x - cx) / R;
+      const my = (pointer.y - cy) / R;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 0.96, 0, Math.PI * 2);
+      ctx.clip();
+      dust.forEach((d) => {
+        const rise = Math.sin(rimTime * 0.55 * d.speed + d.phase) * 0.08;
+        const tx = d.hx + Math.cos(rimTime * 0.4 + d.phase) * 0.04;
+        const ty = d.hy - rise;
+        if (pointer.inside) {
+          const dx = d.x - mx;
+          const dy = d.y - my;
+          const dist2 = dx * dx + dy * dy;
+          if (dist2 < 0.22) {
+            const force = Math.exp(-dist2 * 8) * 0.06;
+            d.vx += (pointer.vx / R) * force * 18;
+            d.vy += (pointer.vy / R) * force * 18;
+          }
+        }
+        d.vx += (tx - d.x) * 3.2 * dt - d.vx * 2.2 * dt;
+        d.vy += (ty - d.y) * 3.2 * dt - d.vy * 2.2 * dt;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        const len = Math.hypot(d.x, d.y);
+        if (len > 0.94) { d.x *= 0.94 / len; d.y *= 0.94 / len; }
+
+        const twinkle = 0.45 + 0.55 * Math.sin(rimTime * 3.1 + d.phase * 5);
+        const depthA = (0.45 + 0.55 * (d.z * 0.5 + 0.5)) * twinkle;
+        ctx.fillStyle = d.z > 0.4 ? `rgba(255, 255, 255, ${(depthA * 0.9).toFixed(3)})` : `rgba(${r}, ${g}, ${b}, ${depthA.toFixed(3)})`;
+        ctx.fillRect(cx + d.x * R - d.sz / 2, cy + d.y * R - d.sz / 2, d.sz, d.sz);
+      });
+      ctx.restore();
+
+      // Occasional interior lightning arcs
+      if (!reduced && (Math.random() < dt * (1.2 + energy * 5.0))) {
+        spawnArc(Math.random() * Math.PI * 2, 0.8 + energy * 0.5);
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.life += dt;
+        if (s.life >= s.dur) { sparks.splice(i, 1); continue; }
+        const a = Math.sin(Math.PI * (s.life / s.dur)) * s.str;
+        const a0 = s.a;
+        const a2 = s.a + s.span;
+        const amid = s.a + s.span * 0.5;
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, a).toFixed(3)})`;
+        ctx.shadowColor = preset.color;
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a0) * R * 0.95, cy + Math.sin(a0) * R * 0.95);
+        ctx.quadraticCurveTo(cx + Math.cos(amid) * R * 0.72, cy + Math.sin(amid) * R * 0.72, cx + Math.cos(a2) * R * 0.95, cy + Math.sin(a2) * R * 0.95);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Multi-strand crackling electric rim + outward flares
+      const heatAng = Math.atan2(pointer.y - cy, pointer.x - cx);
+      const strands = preset.strands;
+      const crackle = preset.crackle + energy * 0.7;
+      for (let s = 0; s < strands; s++) {
+        const isLead = s === 0;
+        ctx.save();
+        ctx.strokeStyle = isLead ? `rgba(255, 255, 255, ${(0.82 + energy * 0.18).toFixed(3)})` : `rgba(${r}, ${g}, ${b}, ${(0.42 - s * 0.04).toFixed(3)})`;
+        ctx.shadowColor = preset.color;
+        ctx.shadowBlur = isLead ? 16 + energy * 14 : 9;
+        ctx.lineWidth = isLead ? 2.1 : 1.15;
+        ctx.beginPath();
+        const segs = 72;
+        for (let i = 0; i <= segs; i++) {
+          const th = (i / segs) * Math.PI * 2;
+          let localHeat = 0;
+          if (pointer.inside) {
+            const dAng = Math.atan2(Math.sin(th - heatAng), Math.cos(th - heatAng));
+            localHeat = Math.exp(-dAng * dAng * 4.5);
+          }
+          const wave = Math.sin(th * (6 + s * 2) + rimTime * (1.8 + s * 0.4) + s) * 0.55 +
+                       Math.cos(th * (13 + s * 3) - rimTime * (3.1 - s * 0.3)) * 0.45;
+          const amp = R * 0.025 * crackle * (1 + localHeat * 1.35 + energy * 0.6);
+          const rr = R + wave * amp;
+          const px = cx + Math.cos(th) * rr;
+          const py = cy + Math.sin(th) * rr;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    raf = requestAnimationFrame(frame);
+
+    return {
+      setSurge(v) { externalSurge = Math.max(0, Math.min(1, Number(v) || 0)); },
+      setPreset(name) { if (PRESETS[name]) preset = PRESETS[name]; },
+      kick: kickBall,
+      destroy() {
+        alive = false;
+        cancelAnimationFrame(raf);
+        if (ro) ro.disconnect();
+      }
+    };
+  }
+
   window.EDUAI_FX = {
     mountElectricLogo,
     mountLatticeLoader,
     mountVoiceOrb,
     mountPromptBar,
-    mountTechText
+    mountTechText,
+    mountCrystalizedBall
   };
 })(window);
