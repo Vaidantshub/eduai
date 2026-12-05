@@ -1,7 +1,7 @@
-"use client";
+"use client"
 
-import GlassyDashboardDemo from "./glassy-dashboard-demo";
+import CloudLedgeHeroDemo from "@/components/ui/cloud-ledge-hero-demo"
 
 export default function Demo() {
-  return <GlassyDashboardDemo />;
+  return <CloudLedgeHeroDemo />
 }

@@ -216,7 +216,7 @@
     return String(text || "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   }
 
-  async function ask({ system, prompt, imageBase64, imageMimeType, temperature = 0.4, maxTokens = 2048, jsonMode = false }) {
+  async function ask({ system, prompt, imageBase64, imageMimeType, temperature = 0.4, maxTokens = 2048, jsonMode = false, modelOverride, signal }) {
     const cfg = getConfig();
     if (!isConfigured()) {
       const err = new Error("Groq API key is not configured yet.");
@@ -225,8 +225,9 @@
     }
 
     const provider = PROVIDERS[cfg.provider] || PROVIDERS.groq;
-    const chosenModel = cfg.model || provider.defaultModel;
+    const chosenModel = modelOverride || cfg.model || provider.defaultModel;
     const model = imageBase64 ? VISION_MODEL : chosenModel;
+    const tStart = performance.now();
 
     const isProxy = Boolean(cfg.endpoint && cfg.apiKey === "__PROXY__");
     const endpoint = cfg.provider === "custom" ? cfg.endpoint : (isProxy ? cfg.endpoint : provider.endpoint);
@@ -265,7 +266,8 @@
     const resp = await fetch(endpoint, {
       method: "POST",
       headers,
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal
     });
 
     const data = await resp.json().catch(() => ({}));
@@ -280,7 +282,8 @@
     const text = stripThinkBlocks(rawText);
     if (!text) throw new Error("Groq returned an empty response.");
 
-    return { text, provider: "Groq", model, isLive: true };
+    const elapsedSec = Math.max(0.1, Number(((performance.now() - tStart) / 1000).toFixed(1)));
+    return { text, provider: "Groq", model, isLive: true, elapsedSec };
   }
 
   function parseJsonResponse(rawText) {
@@ -309,14 +312,15 @@
     return { ...res, data };
   }
 
-  function modeBadgeHtml(isLive, provider, model) {
+  function modeBadgeHtml(isLive, provider, model, elapsedSec) {
     if (isLive) {
-      return `<span class="tag-verified" title="Generated live via ${escapeHtml(model || '')}">✨ Live AI (${escapeHtml(provider || 'Groq')})</span>`;
+      const timing = elapsedSec != null ? ` • Done in ${elapsedSec}s` : "";
+      return `<span class="tag-verified" title="Generated live via ${escapeHtml(model || '')}">✨ Live AI (${escapeHtml(provider || 'Groq')})${escapeHtml(timing)}</span>`;
     }
     return `<span class="tag-meta ai-offline-badge" style="cursor:pointer;" onclick="window.EDUAI_AI.openSettingsModal()">📦 Offline Demo • Click to Connect Groq Key</span>`;
   }
 
-  async function runTool({ outputEl, loadingText, buildPrompt, expectJson = false, temperature = 0.4, onSuccess, onFallback }) {
+  async function runTool({ outputEl, loadingText, buildPrompt, expectJson = false, temperature = 0.4, maxTokens = 2048, modelOverride, signal, onSuccess, onFallback }) {
     if (!outputEl) return;
 
     if (!isConfigured()) {
@@ -328,25 +332,56 @@
       return;
     }
 
-    outputEl.innerHTML = `<div class="loading-spinner">⚡ ${escapeHtml(loadingText || "Thinking with Groq AI...")}</div>`;
+    let loader = null;
+    if (window.EDUAI_FX && window.EDUAI_FX.mountLatticeLoader) {
+      outputEl.innerHTML = `<div class="loading-spinner ai-thinking-box"></div>`;
+      const box = outputEl.querySelector(".ai-thinking-box");
+      if (box) {
+        loader = window.EDUAI_FX.mountLatticeLoader(box, {
+          label: loadingText || "Thinking with Groq AI",
+          doneLabel: "Done in",
+          errorLabel: "Failed after",
+          pattern: "orbit",
+          grid: 3,
+          glow: true
+        });
+      }
+    } else {
+      outputEl.innerHTML = `<div class="loading-spinner">⚡ ${escapeHtml(loadingText || "Thinking with Groq AI...")}</div>`;
+    }
 
     try {
       const req = buildPrompt();
       const result = expectJson
-        ? await askJSON({ ...req, temperature })
-        : await ask({ ...req, temperature });
+        ? await askJSON({ ...req, temperature, maxTokens, modelOverride, signal })
+        : await ask({ ...req, temperature, maxTokens, modelOverride, signal });
+      if (loader) loader.destroy();
       onSuccess(result);
     } catch (err) {
+      const elapsedSec = loader ? loader.getElapsedSec() : 0;
+      if (loader) loader.destroy();
       outputEl.innerHTML = `
         <div class="ai-error-card">
-          <h4>⚠️ Groq AI Request Failed</h4>
-          <p style="margin: 0.4rem 0; color: #fecaca;">${escapeHtml(err.message)}</p>
+          <div id="ai-err-lattice" style="margin-bottom: 0.5rem;"></div>
+          <p style="margin: 0.4rem 0; color: #fecaca;">${escapeHtml(err.name === "AbortError" ? "Generation stopped by user." : err.message)}</p>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.8rem;">
             <button type="button" id="ai-err-settings" class="btn-primary btn-small">🔑 Check Groq Key & Model</button>
             ${onFallback ? `<button type="button" id="ai-err-fallback" class="btn-outline btn-small">📦 View Offline Sample Instead</button>` : ""}
           </div>
         </div>
       `;
+      if (window.EDUAI_FX && window.EDUAI_FX.mountLatticeLoader) {
+        const errSlot = outputEl.querySelector("#ai-err-lattice");
+        if (errSlot) {
+          window.EDUAI_FX.mountLatticeLoader(errSlot, {
+            status: "error",
+            errorLabel: err.name === "AbortError" ? "Stopped after" : "Failed after",
+            elapsed: elapsedSec,
+            grid: 3,
+            glow: true
+          });
+        }
+      }
       const sBtn = outputEl.querySelector("#ai-err-settings");
       if (sBtn) sBtn.addEventListener("click", openSettingsModal);
       const fBtn = outputEl.querySelector("#ai-err-fallback");

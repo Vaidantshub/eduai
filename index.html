@@ -10,14 +10,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Poppins:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=20261201-3">
+  <link rel="stylesheet" href="style.css?v=20261206-1">
 </head>
 <body class="eduai-app">
 
   <!-- ═══════════════════════════════════════════════════════════════════
-       LAYER 0: SUNLIT CUTTING MAT BACKGROUND (Green Vinyl + Slatted Sunlight)
+       LAYER 0: CLOUD LEDGE NIGHT SCENE BACKGROUND
        ═══════════════════════════════════════════════════════════════════ -->
-  <canvas id="cutting-mat-canvas"></canvas>
+  <div id="cloud-ledge-bg" aria-hidden="true"></div>
   <div id="scene-dimmer"></div>
 
   <!-- FLOATING GLOBAL CONTROLS (Top-Right) -->
@@ -40,9 +40,12 @@
       </div>
 
       <!-- Main Headline -->
-      <h1 class="hero-title">
-        <span class="logo-edu">EDU</span><span class="logo-ai">AI</span>
-      </h1>
+      <div class="hero-brand-lockup">
+        <div id="hero-electric-logo" class="hero-electric-logo" title="Interactive Electric EDUAI Emblem"></div>
+        <h1 class="hero-title">
+          <span class="logo-edu">EDU</span><span class="logo-ai">AI</span>
+        </h1>
+      </div>
 
       <p class="hero-tagline">
         AI = Study Partner &nbsp;•&nbsp; Teacher = Guru
@@ -93,6 +96,7 @@
       </button>
 
       <div class="nav-brand-group" id="nav-btn-home" title="Click to return to Hero Landing Screen">
+        <div id="nav-electric-logo" class="nav-electric-logo" aria-hidden="true"></div>
         <div class="nav-logo">
           <span class="logo-edu">EDU</span><span class="logo-ai">AI</span>
         </div>
@@ -166,12 +170,13 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="cutting-mat.js?v=20261201-6"></script>
+  <script src="cloud-ledge-bg.js?v=20261206-1"></script>
+  <script src="eduai-ui-fx.js?v=20261206-2"></script>
   <script src="data.js?v=20261201-6"></script>
   <script src="local-config.js?v=20261201-6" onerror="this.remove()"></script>
-  <script src="ai.js?v=20261201-6"></script>
-  <script src="modules.js?v=20261201-6"></script>
-  <script src="app.js?v=20261201-6"></script>
+  <script src="ai.js?v=20261206-2"></script>
+  <script src="modules.js?v=20261206-2"></script>
+  <script src="app.js?v=20261206-2"></script>
 
 </body>
 </html>

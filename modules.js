@@ -1949,11 +1949,25 @@
       render(container) {
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[11])}
-          <div class="tool-form-card">
-            <div class="form-group">
-              <label>Enter Specific Problem or Numerical to Solve:</label>
-              <textarea id="doubt-input" class="form-input" rows="3" placeholder="e.g. An object is placed 20 cm in front of a concave mirror of focal length 15 cm. Find position of image."></textarea>
-              <div style="margin-top: 0.5rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+          <div class="tool-form-card doubt-workspace-card">
+            <div class="doubt-orb-panel">
+              <div class="doubt-orb-stage" id="doubt-voice-orb" title="Click or start Voice Orb to speak your doubt"></div>
+              <div class="doubt-orb-meta">
+                <span class="tag-verified" id="doubt-orb-status">🔊 Voice Orb Ready</span>
+                <p style="font-size: 0.8rem; color: #cbd5e1; margin: 0.35rem 0 0.65rem;">
+                  Speak a Science/Math numerical or upload an image — the WebGL orb reacts live to your voice.
+                </p>
+                <button type="button" id="doubt-orb-toggle" class="btn-outline btn-small">🎙️ Activate Voice Orb</button>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-top: 1rem;">
+              <label>Ask Doubt, Upload Question Photo (<code>@</code>), Use Commands (<code>/</code>), or Set Effort:</label>
+              <div id="doubt-prompt-bar-mount">
+                <textarea id="doubt-input" class="form-input" rows="3" placeholder="e.g. An object is placed 20 cm in front of a concave mirror of focal length 15 cm. Find position of image."></textarea>
+              </div>
+              <input type="file" id="doubt-file-input" accept="image/*" class="hidden" />
+              <div style="margin-top: 0.65rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
                 <button id="doubt-btn-solve" class="btn-primary">Resolve Doubt Step-by-Step</button>
                 <button id="doubt-sample-1" class="btn-outline btn-small">Sample: Concave Mirror Numerical</button>
                 <button id="doubt-sample-2" class="btn-outline btn-small">Sample: Ferrous Sulphate Heating</button>
@@ -1965,16 +1979,117 @@
         `;
 
         const sBtn = container.querySelector("#doubt-btn-solve");
-        const dInput = container.querySelector("#doubt-input");
+        const orbMount = container.querySelector("#doubt-voice-orb");
+        const orbToggle = container.querySelector("#doubt-orb-toggle");
+        const orbStatus = container.querySelector("#doubt-orb-status");
+        const pbMount = container.querySelector("#doubt-prompt-bar-mount");
+        const fileInput = container.querySelector("#doubt-file-input");
         const res = container.querySelector("#doubt-results");
 
-        function solveDoubt(text) {
-          const q = text || dInput.value.trim();
-          if (!q) return;
+        let orbCtrl = null;
+        let orbActive = false;
+        let speechRec = null;
+        let activeAbort = null;
+        let attachedImage = null;
 
-          logActivity("Doubt Solver", "Solve", q);
+        if (window.EDUAI_FX && window.EDUAI_FX.mountVoiceOrb && orbMount) {
+          orbCtrl = window.EDUAI_FX.mountVoiceOrb(orbMount, {
+            onVoiceDetected(detected) {
+              if (!orbActive) return;
+              orbStatus.textContent = detected ? "⚡ Voice Detected — Listening" : "🎙️ Listening — Speak now";
+              orbStatus.style.color = detected ? "#fde68a" : "var(--mat-grid)";
+            }
+          });
+        }
+
+        function stopOrbAndSpeech() {
+          orbActive = false;
+          if (orbCtrl) orbCtrl.stopVoice();
+          if (speechRec) {
+            try { speechRec.stop(); } catch (e) {}
+            speechRec = null;
+          }
+          orbToggle.textContent = "🎙️ Activate Voice Orb";
+          orbStatus.textContent = "🔊 Voice Orb Ready";
+          orbStatus.style.color = "";
+          if (pbCtrl) pbCtrl.setListening(false);
+        }
+
+        async function startOrbAndSpeech(onTranscript) {
+          orbActive = true;
+          orbToggle.textContent = "⏹️ Stop Voice Orb";
+          orbStatus.textContent = "🎙️ Starting Microphone...";
+          if (orbCtrl) await orbCtrl.startVoice();
+          if ("SpeechRecognition" in window || "webkitSpeechRecognition" in window) {
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            speechRec = new SR();
+            speechRec.continuous = false;
+            speechRec.interimResults = true;
+            speechRec.lang = "en-IN";
+            speechRec.onresult = (e) => {
+              const txt = Array.from(e.results).map((r) => r[0].transcript).join("");
+              if (txt && onTranscript) onTranscript(txt);
+              else if (txt && pbCtrl) pbCtrl.setDraft(txt);
+              if (orbCtrl) orbCtrl.pulse(0.75);
+            };
+            speechRec.onend = () => {
+              if (orbActive) stopOrbAndSpeech();
+            };
+            speechRec.onerror = () => {};
+            try { speechRec.start(); } catch (e) {}
+          }
+        }
+
+        orbToggle.addEventListener("click", () => {
+          if (orbActive) stopOrbAndSpeech();
+          else startOrbAndSpeech();
+        });
+
+        let pbCtrl = null;
+        if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && pbMount) {
+          pbCtrl = window.EDUAI_FX.mountPromptBar(pbMount, {
+            inputId: "doubt-input",
+            placeholder: "Ask a doubt, type @ for NCERT/images or / for solve style...",
+            defaultEffort: "High",
+            onAttach: () => new Promise((resolve) => {
+              fileInput.onchange = () => {
+                const file = fileInput.files && fileInput.files[0];
+                if (!file) return resolve(null);
+                const reader = new FileReader();
+                reader.onload = () => {
+                  const dataUrl = String(reader.result || "");
+                  const base64 = dataUrl.split(",")[1] || "";
+                  attachedImage = { name: file.name, mime: file.type || "image/jpeg", base64 };
+                  resolve(file.name);
+                };
+                reader.readAsDataURL(file);
+              };
+              fileInput.click();
+            }),
+            onDictate: (start, onTranscript) => {
+              if (start) return startOrbAndSpeech(onTranscript);
+              stopOrbAndSpeech();
+              return Promise.resolve();
+            },
+            onSend: (text, meta) => solveDoubt(text, meta),
+            onStop: () => {
+              if (activeAbort) activeAbort.abort();
+              if (pbCtrl) pbCtrl.setBusy(false);
+            }
+          });
+        }
+
+        const dInput = container.querySelector("#doubt-input");
+
+        function solveDoubt(text, meta) {
+          const q = (text || (dInput ? dInput.value.trim() : "")).trim();
+          if (!q && !attachedImage) return;
+
+          if (orbCtrl) orbCtrl.pulse(0.9);
+          logActivity("Doubt Solver", "Solve", q || "Image Doubt");
 
           function renderFallbackDoubt() {
+            if (pbCtrl) pbCtrl.setBusy(false);
             res.innerHTML = `
               <div class="solution-card">
                 <div class="sol-header">
@@ -1987,7 +2102,7 @@
                     <p>Optical numerical problem involving reflection by a spherical concave mirror. Calculate image distance <code>v</code> and deduce image nature.</p>
                   </div>
                   <div class="sol-step" style="margin-top: 1rem;">
-                    <h4>2. Governing Law & Formula</h4>
+                    <h4>2. Governing Law &amp; Formula</h4>
                     <p>Mirror Formula: <code>1/f = 1/v + 1/u</code> • Magnification: <code>m = -v/u</code>.</p>
                   </div>
                   <div class="sol-step" style="margin-top: 1rem;">
@@ -2007,19 +2122,34 @@
             `;
           }
 
+          const effort = (meta && meta.effort) || "High";
+          const effortMap = { Low: 1024, Medium: 1536, High: 2048, Extra: 2560, Max: 3200 };
+          const maxTokens = effortMap[effort] || 2048;
+          const modelOverride = meta && meta.model ? meta.model.key : undefined;
+          activeAbort = typeof AbortController === "function" ? new AbortController() : null;
+          if (pbCtrl) pbCtrl.setBusy(true);
+
+          const imgPayload = attachedImage ? { imageBase64: attachedImage.base64, imageMimeType: attachedImage.mime } : {};
+          attachedImage = null;
+
           window.EDUAI_AI.runTool({
             outputEl: res,
-            loadingText: "Resolving doubt step-by-step with formula checks & pitfalls...",
+            loadingText: effort === "Max" ? "Deep-reasoning CBSE solution (Max Effort)..." : "Resolving doubt step-by-step...",
+            modelOverride,
+            maxTokens,
+            signal: activeAbort ? activeAbort.signal : undefined,
             buildPrompt: () => ({
-              system: "You are a CBSE Class 10 Doubt Solver. Format every solution cleanly with headings: 1. Question Interpretation, 2. Governing Law & Formula, 3. Step-by-Step Calculation/Reasoning, 4. Final Answer (with units), 5. Common Pitfalls to Avoid.",
-              prompt: q
+              system: `You are a CBSE Class 10 Doubt Solver (Reasoning Effort: ${effort}). Format every solution cleanly with headings: 1. Question Interpretation, 2. Governing Law & Formula, 3. Step-by-Step Calculation/Reasoning, 4. Final Answer (with units), 5. Common Pitfalls to Avoid.`,
+              prompt: q || "Solve the question shown in the attached image step-by-step.",
+              ...imgPayload
             }),
             onSuccess: (aiRes) => {
+              if (pbCtrl) pbCtrl.setBusy(false);
               res.innerHTML = `
                 <div class="solution-card">
                   <div class="sol-header">
                     <h3>Step-by-Step Academic Solution</h3>
-                    ${window.EDUAI_AI.modeBadgeHtml(true, aiRes.provider, aiRes.model)}
+                    ${window.EDUAI_AI.modeBadgeHtml(true, aiRes.provider, aiRes.model, aiRes.elapsedSec)}
                   </div>
                   <div class="ai-rich-body" style="margin-top: 1.2rem;">${window.EDUAI_AI.markdownToHtml(aiRes.text)}</div>
                 </div>
@@ -2031,12 +2161,16 @@
 
         sBtn.addEventListener("click", () => solveDoubt());
         container.querySelector("#doubt-sample-1").addEventListener("click", () => {
-          dInput.value = "An object is placed 20 cm in front of a concave mirror of focal length 15 cm. Find position of image.";
-          solveDoubt(dInput.value);
+          const txt = "An object is placed 20 cm in front of a concave mirror of focal length 15 cm. Find position of image.";
+          if (pbCtrl) pbCtrl.setDraft(txt);
+          else if (dInput) dInput.value = txt;
+          solveDoubt(txt);
         });
         container.querySelector("#doubt-sample-2").addEventListener("click", () => {
-          dInput.value = "What happens when ferrous sulphate crystals are heated in a dry test tube?";
-          solveDoubt(dInput.value);
+          const txt = "What happens when ferrous sulphate crystals are heated in a dry test tube?";
+          if (pbCtrl) pbCtrl.setDraft(txt);
+          else if (dInput) dInput.value = txt;
+          solveDoubt(txt);
         });
       }
     },
@@ -3601,10 +3735,12 @@
         container.innerHTML = `
           ${renderToolHeader(MODULE_DIRECTORY[27])}
           <div class="tool-form-card">
-            <label>Enter any educational goal, doubt, or request:</label>
-            <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+            <label>Enter any educational goal, doubt, or request (type <code>@</code> or <code>/</code>, or crank Effort to <code>Max</code>):</label>
+            <div id="central-prompt-bar-mount" style="margin-top: 0.6rem;">
               <input type="text" id="central-query" class="form-input" placeholder="e.g. Find Class 10 Science PYQs, or Create a lesson plan for Chemistry..." />
-              <button id="btn-central-route" class="btn-primary">Dispatch Intent</button>
+            </div>
+            <div style="margin-top: 0.7rem; display: flex; gap: 0.5rem;">
+              <button id="btn-central-route" class="btn-primary btn-small">Dispatch Intent</button>
             </div>
 
             <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
@@ -3620,6 +3756,15 @@
           <div id="central-dispatch-results" class="tool-results-area" style="margin-top: 1.5rem;"></div>
         `;
 
+        const centralPbMount = container.querySelector("#central-prompt-bar-mount");
+        let centralPb = null;
+        if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && centralPbMount) {
+          centralPb = window.EDUAI_FX.mountPromptBar(centralPbMount, {
+            inputId: "central-query",
+            placeholder: "e.g. Find Class 10 Science PYQs, or Create a lesson plan for Chemistry...",
+            onSend: (text) => routeQuery(text)
+          });
+        }
         const qInput = container.querySelector("#central-query");
         const routeBtn = container.querySelector("#btn-central-route");
         const res = container.querySelector("#central-dispatch-results");
@@ -3699,8 +3844,10 @@
         routeBtn.addEventListener("click", () => routeQuery());
         container.querySelectorAll(".central-chip").forEach(chip => {
           chip.addEventListener("click", () => {
-            qInput.value = chip.getAttribute("data-q");
-            routeQuery(qInput.value);
+            const val = chip.getAttribute("data-q");
+            if (centralPb) centralPb.setDraft(val);
+            else qInput.value = val;
+            routeQuery(val);
           });
         });
       }

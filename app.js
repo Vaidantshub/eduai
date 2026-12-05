@@ -287,6 +287,14 @@
       }
     });
 
+    // Mount ElectricLogo on Hero & Navbar
+    if (window.EDUAI_FX && window.EDUAI_FX.mountElectricLogo) {
+      const heroLogo = document.getElementById("hero-electric-logo");
+      const navLogo = document.getElementById("nav-electric-logo");
+      if (heroLogo) window.EDUAI_FX.mountElectricLogo(heroLogo, { color: "#ecc7ff", glowColor: "#ad6dff", strands: 4 });
+      if (navLogo) window.EDUAI_FX.mountElectricLogo(navLogo, { color: "#ffd9a6", glowColor: "#ad6dff", strands: 3 });
+    }
+
     // Populate sidebar
     renderSidebar();
   }
