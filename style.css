@@ -1,30 +1,30 @@
 /* ======================================================================
  *  EDUAI — Complete Frosted Glassmorphism Stylesheet (style.css)
- *  Ultra-modern luminous frosted glass over Cloud Ledge Night Scene
+ *  Monochrome off-white frosted glass over LightSpeed WebGL2 Shader
  * ====================================================================== */
 
 /* ── Reset & Custom Properties ───────────────────────────────────────── */
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
 :root {
-  --bg:           #0e1526;
-  --sun-gold:     #fbbf24;
-  --gold:         #fbbf24;
-  --gold-glow:    rgba(255, 196, 128, 0.45);
-  --mat-grid:     #34d399;
-  --teal:         #2dd4bf;
+  --bg:           #050814;
+  --sun-gold:     #f3f4f6;
+  --gold:         #f3f4f6;
+  --gold-glow:    rgba(255, 255, 255, 0.28);
+  --mat-grid:     #e5e7eb;
+  --teal:         #d4d4d8;
   
   /* Pure Frosted Glass Properties */
-  --glass-bg:     rgba(14, 21, 38, 0.56);
+  --glass-bg:     rgba(8, 11, 20, 0.7);
   --glass-card:   rgba(255, 255, 255, 0.08);
-  --glass-bdr:    rgba(239, 231, 216, 0.22);
-  --glass-bdr-glow: rgba(251, 191, 36, 0.5);
-  --glass-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.35), inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.4);
-  --glass-inset:  rgba(0, 0, 0, 0.22);
-  --glass-blur:   blur(20px) saturate(180%);
+  --glass-bdr:    rgba(255, 255, 255, 0.22);
+  --glass-bdr-glow: rgba(255, 255, 255, 0.45);
+  --glass-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.45), inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.35);
+  --glass-inset:  rgba(0, 0, 0, 0.28);
+  --glass-blur:   blur(20px) saturate(160%);
 
-  --text:         #f8fafc;
-  --text-dim:     #94a3b8;
+  --text:         #f3f4f6;
+  --text-dim:     #a1a1aa;
   --font-head:    'Poppins', 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-body:    'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono:    'JetBrains Mono', 'SF Mono', 'Roboto Mono', Menlo, Consolas, monospace;
@@ -152,8 +152,8 @@ a { color: var(--teal); text-decoration: none; }
   text-shadow: 0 8px 36px rgba(0, 0, 0, 0.75);
   word-break: break-word;
 }
-.logo-edu { color: #38bdf8; }
-.logo-ai  { color: #10b981; }
+.logo-edu { color: #f5f5f5; }
+.logo-ai  { color: #e4e4e7; }
 
 .hero-tech-text {
   position: relative;
@@ -168,13 +168,13 @@ a { color: var(--teal); text-decoration: none; }
   width: 100%;
   height: 100%;
 }
-.hero-accent-emerald { color: #34d399; }
-.hero-accent-blue    { color: #38bdf8; }
+.hero-accent-emerald { color: #f3f4f6; }
+.hero-accent-blue    { color: #d4d4d8; }
 
 .hero-tagline {
-  font-size: clamp(0.95rem, 3.6vw, 1.45rem); font-weight: 700; color: #e2e8f0;
-  letter-spacing: 0.02em; margin-bottom: 1.65rem;
-  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+  font-size: clamp(0.95rem, 3.6vw, 1.45rem); font-weight: 600; color: #e5e7eb;
+  letter-spacing: 0.03em; margin-bottom: 1.65rem;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.85);
 }
 .hero-subtitle {
   font-size: clamp(0.85rem, 3.2vw, 1.15rem); color: #f1f5f9; line-height: 1.65;
@@ -189,21 +189,24 @@ a { color: var(--teal); text-decoration: none; }
   font-size: 1.15rem; padding: 0.95rem 2.4rem; border-radius: 50px;
 }
 .btn-glow {
-  background: linear-gradient(135deg, #065f46, #0284c7);
-  color: #f8fafc; font-family: var(--font-head);
-  font-weight: 800; cursor: pointer;
-  border: 1px solid rgba(56, 189, 248, 0.55);
-  box-shadow: 0 8px 30px rgba(16, 185, 129, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.45);
-  transition: transform 0.25s, box-shadow 0.25s;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: #f5f5f5; font-family: var(--font-head);
+  font-weight: 700; cursor: pointer;
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  transition: transform 0.25s, box-shadow 0.25s, background-color 0.25s;
 }
 .btn-glow:hover {
   transform: translateY(-3px) scale(1.02);
-  box-shadow: 0 12px 40px rgba(56, 189, 248, 0.55);
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 12px 40px rgba(255, 255, 255, 0.22);
 }
 .pulse { animation: pulseGlow 2.5s ease-in-out infinite; }
 @keyframes pulseGlow {
-  0%, 100% { box-shadow: 0 4px 22px rgba(16, 185, 129, 0.35); }
-  50%      { box-shadow: 0 8px 40px rgba(56, 189, 248, 0.6); }
+  0%, 100% { box-shadow: 0 4px 22px rgba(255, 255, 255, 0.14); }
+  50%      { box-shadow: 0 8px 34px rgba(255, 255, 255, 0.28); }
 }
 
 .hero-pill-stats {
@@ -217,12 +220,12 @@ a { color: var(--teal); text-decoration: none; }
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.25);
 }
 .hero-instruction {
-  font-size: 0.78rem; color: #cbd5e1; margin-top: 0.9rem;
-  text-shadow: 0 2px 10px rgba(0,0,0,0.7);
+  font-size: 0.78rem; color: #d4d4d8; margin-top: 0.9rem;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.8);
 }
 .hero-instruction kbd {
-  background: rgba(14, 21, 38, 0.75); padding: 2px 7px; border-radius: 4px;
-  color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(255, 255, 255, 0.1); padding: 2px 7px; border-radius: 4px;
+  color: #f3f4f6; border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
 /* ── App Shell Container (Screen 2) ──────────────────────────────────── */
@@ -358,13 +361,13 @@ body.mobile-sidebar-locked {
 }
 .gd-prompt-pill:hover {
   background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(251, 191, 36, 0.6);
-  box-shadow: 0 6px 20px rgba(251, 191, 36, 0.25), inset 0 1px 2px rgba(255, 255, 255, 0.5);
+  border-color: rgba(255, 255, 255, 0.48);
+  box-shadow: 0 6px 20px rgba(255, 255, 255, 0.14), inset 0 1px 2px rgba(255, 255, 255, 0.45);
 }
 .gd-orb {
   width: 14px; height: 14px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fde047 0%, #f59e0b 60%, #b45309 100%);
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.8), inset 0 1px 2px rgba(255, 255, 255, 0.8);
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #e4e4e7 60%, #71717a 100%);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.8);
   animation: orbPulse 3s ease-in-out infinite;
   flex-shrink: 0;
 }
@@ -1314,7 +1317,7 @@ textarea.form-input { resize: vertical; }
 .ai-rich-body ul, .ai-rich-body ol { margin: 0.45rem 0 0.65rem 1.35rem; line-height: 1.6; }
 .ai-rich-body li { margin-bottom: 0.3rem; }
 .ai-rich-body code {
-  background: rgba(0, 0, 0, 0.35); color: #fde68a;
+  background: rgba(0, 0, 0, 0.35); color: #f3f4f6;
   padding: 1px 6px; border-radius: 4px; font-family: var(--font-mono); font-size: 0.88em;
 }
 .ai-code-block {
@@ -1345,8 +1348,8 @@ textarea.form-input { resize: vertical; }
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: rgba(173, 109, 255, 0.12);
-  border: 1px solid rgba(173, 109, 255, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   flex-shrink: 0;
 }
 

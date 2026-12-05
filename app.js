@@ -295,10 +295,10 @@
           text: "EDUAI",
           fontWeight: 800,
           fontSize: 150,
-          color: "#38bdf8",
+          color: "#f4f4f5",
           splitAt: 3,
-          splitColor: "#10b981",
-          accentColor: "#34d399",
+          splitColor: "#e4e4e7",
+          accentColor: "#ffffff",
           dashLength: 4,
           dashGap: 2,
           specks: 15,
@@ -309,7 +309,7 @@
       }
       const navLogo = document.getElementById("nav-electric-logo");
       if (navLogo && window.EDUAI_FX.mountElectricLogo) {
-        window.EDUAI_FX.mountElectricLogo(navLogo, { color: "#38bdf8", glowColor: "#10b981", strands: 3 });
+        window.EDUAI_FX.mountElectricLogo(navLogo, { color: "#f4f4f5", glowColor: "#d4d4d8", strands: 3 });
       }
     }
 

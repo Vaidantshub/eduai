@@ -192,7 +192,7 @@
       pattern = "orbit",
       grid = 3,
       shape = "round",
-      color = "#ffd9a6",
+      color = "#f4f4f5",
       doneColor = "#22c55e",
       errorColor = "#ef4444",
       cellSize = 7,
