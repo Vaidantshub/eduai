@@ -143,8 +143,10 @@
         renderSidebar(searchInput ? searchInput.value : "");
         playClick();
 
-        // If clicking a section, jump to the first tool of that section
-        const first = MODULE_DIRECTORY.find(m => m.section === activeSectionFilter);
+        // Jump to the first tool matching selected section (or #1 on All)
+        const first = activeSectionFilter === "All"
+          ? MODULE_DIRECTORY[0]
+          : MODULE_DIRECTORY.find(m => m.section === activeSectionFilter);
         if (first && window.EDUAI) {
           window.EDUAI.selectModule(first.id);
         }
@@ -198,15 +200,6 @@
       });
     });
     if (window.EDUAI_AI) window.EDUAI_AI.updateStatusUI();
-
-    // Quick Exhibition Demo button
-    const demoBtn = document.getElementById("btn-quick-demo");
-    if (demoBtn) {
-      demoBtn.addEventListener("click", () => {
-        if (window.EDUAI) window.EDUAI.selectModule(29); // Jump to Exhibition Presets
-        playClick();
-      });
-    }
 
     // Hero Landing Page Transitions
     const heroScreen = document.getElementById("screen-hero");
@@ -305,7 +298,7 @@
           glowColor: "#5667ff",
           onSend: (text) => {
             window.EDUAI_PENDING_AI_PROMPT = text;
-            openPlatform(28);
+            openPlatform(1);
           }
         });
       }
