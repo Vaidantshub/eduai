@@ -282,25 +282,11 @@
       }
     });
 
-    // Mount ElectricLogo on Navbar & ElectricBorder PromptBar on Hero
+    // Mount ElectricLogo on Navbar
     if (window.EDUAI_FX) {
       const navLogo = document.getElementById("nav-electric-logo");
       if (navLogo && window.EDUAI_FX.mountElectricLogo) {
         window.EDUAI_FX.mountElectricLogo(navLogo, { color: "#f4f4f5", glowColor: "#d4d4d8", strands: 3 });
-      }
-      const heroPbMount = document.getElementById("hero-prompt-bar-mount");
-      if (heroPbMount && window.EDUAI_FX.mountPromptBar) {
-        window.EDUAI_FX.mountPromptBar(heroPbMount, {
-          inputId: "hero-ai-prompt",
-          placeholder: "Ask EDUAI anything — type @ for sources or / for commands...",
-          width: 600,
-          borderColor: "#78b8f9",
-          glowColor: "#5667ff",
-          onSend: (text) => {
-            window.EDUAI_PENDING_AI_PROMPT = text;
-            openPlatform(1);
-          }
-        });
       }
     }
 

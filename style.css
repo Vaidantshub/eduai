@@ -1594,12 +1594,6 @@ textarea.form-input { resize: vertical; }
 @keyframes lattice-on-35 { 0%, 100% { opacity: var(--ll-idle); } 10%, 24% { opacity: var(--ll-peak); } 35% { opacity: var(--ll-idle); } }
 
 /* ── PromptBar Composer + ElectricBorder ─────────────────────────────── */
-.hero-prompt-bar-wrap {
-  width: min(600px, 100%);
-  margin: 0 auto 1.65rem;
-  text-align: left;
-  position: relative; z-index: 6;
-}
 .electric-border {
   position: relative;
   isolation: isolate;
