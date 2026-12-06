@@ -7,24 +7,24 @@
 *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
 :root {
-  --bg:           #050814;
+  --bg:           #000000;
   --sun-gold:     #f3f4f6;
   --gold:         #f3f4f6;
-  --gold-glow:    rgba(255, 255, 255, 0.28);
+  --gold-glow:    rgba(120, 184, 249, 0.32);
   --mat-grid:     #e5e7eb;
-  --teal:         #d4d4d8;
+  --teal:         #93c5fd;
   
-  /* Pure Frosted Glass Properties */
-  --glass-bg:     rgba(8, 11, 20, 0.7);
-  --glass-card:   rgba(255, 255, 255, 0.08);
-  --glass-bdr:    rgba(255, 255, 255, 0.22);
-  --glass-bdr-glow: rgba(255, 255, 255, 0.45);
-  --glass-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.45), inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.35);
-  --glass-inset:  rgba(0, 0, 0, 0.28);
+  /* Pure Frosted Glass Properties over #000000 Obsidian */
+  --glass-bg:     rgba(12, 12, 18, 0.74);
+  --glass-card:   rgba(255, 255, 255, 0.06);
+  --glass-bdr:    rgba(255, 255, 255, 0.16);
+  --glass-bdr-glow: rgba(120, 184, 249, 0.48);
+  --glass-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.65), inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.25);
+  --glass-inset:  rgba(0, 0, 0, 0.36);
   --glass-blur:   blur(20px) saturate(160%);
 
-  --text:         #f3f4f6;
-  --text-dim:     #a1a1aa;
+  --text:         #ededef;
+  --text-dim:     #9ca3af;
   --font-head:    'Poppins', 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-body:    'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono:    'JetBrains Mono', 'SF Mono', 'Roboto Mono', Menlo, Consolas, monospace;
@@ -65,22 +65,50 @@ h1, h2, h3, h4 {
 }
 a { color: var(--teal); text-decoration: none; }
 
-/* ── Layer 0 LightSpeed WebGL2 Shader Background & Dimmer ────────────── */
-#light-speed-bg {
+/* ── Layer 0 Obsidian Aurora Orb + Parallax Walking Crowd Background ──── */
+#floo-bg {
   position: fixed; inset: 0; z-index: 0;
   width: 100%; height: 100%;
   overflow: hidden; pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, #091326 0%, #03050c 72%, #000000 100%);
+  background: #000000;
 }
-#light-speed-bg::after {
-  content: "";
-  position: absolute; inset: 0;
-  background: radial-gradient(circle at 50% 45%, rgba(4, 8, 18, 0.25) 0%, rgba(4, 8, 18, 0.72) 100%);
-  pointer-events: none;
+.floo-orb-glow {
+  position: fixed; left: 50%; top: -260px; margin-left: -450px;
+  width: 900px; height: 760px; border-radius: 9999px;
+  background: conic-gradient(from 0deg, #78b8f9, #5667ff, #4d2ff9, #78b8f9);
+  opacity: 0.28; filter: blur(150px);
+  animation: floo-orb-spin 18s linear infinite;
+  pointer-events: none; will-change: transform;
 }
+.floo-crowd-stage {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 42vh;
+  overflow: hidden; pointer-events: none; z-index: 1;
+  transition: opacity 0.45s ease;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.88) 28%, black 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.88) 28%, black 100%);
+}
+body.in-platform .floo-crowd-stage {
+  opacity: 0.16;
+}
+.floo-peep-wrap { position: absolute; left: 0; will-change: transform; }
+.floo-peep-el { width: 100%; height: 100%; will-change: transform; backface-visibility: hidden; }
+.floo-peep-img { display: block; width: 100%; height: 100%; }
+
+@keyframes floo-orb-spin { to { transform: rotate(360deg); } }
+@keyframes floo-underline-draw { to { stroke-dashoffset: 0; } }
+@keyframes floo-button-sweep {
+  0%, 60% { left: -60%; }
+  100% { left: 130%; }
+}
+@keyframes floo-caret-blink { 50% { opacity: 0; } }
+@keyframes floo-rise {
+  from { opacity: 0; transform: translateY(16px); }
+}
+@keyframes floo-border-rotate { to { --a: 360deg; } }
+
 #scene-dimmer {
   position: fixed; inset: 0; z-index: 1;
-  background: rgba(5, 8, 18, 0.44);
+  background: rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
   pointer-events: none;
@@ -177,20 +205,28 @@ body.in-platform .hero-top-controls {
 
 /* Main Editorial Hero Copy */
 .hero-editorial-wrap {
+  position: relative; z-index: 5;
   max-width: 920px; width: 100%;
   margin: auto 0;
   padding: 2.5rem 0.5rem 2rem;
   display: flex; flex-direction: column; align-items: center;
+  animation: floo-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.hero-editorial-wrap::before {
+  content: "";
+  position: absolute; inset: -30px -100px; z-index: -1;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.84), transparent);
+  pointer-events: none;
 }
 .hero-editorial-title {
   font-family: var(--font-head);
   font-size: clamp(2.4rem, 6.8vw, 5.2rem);
-  font-weight: 600;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-  color: #f4f4f5;
-  text-shadow: 0 10px 40px rgba(0, 0, 0, 0.75);
-  margin-bottom: 1.35rem;
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  color: #ffffff;
+  text-shadow: 0 10px 40px rgba(0, 0, 0, 0.85);
+  margin-bottom: 1.5rem;
 }
 .hero-serif-italic {
   font-family: 'Instrument Serif', 'Fraunces', Georgia, serif;
@@ -198,15 +234,25 @@ body.in-platform .hero-top-controls {
   font-weight: 400;
   font-size: 1.08em;
   letter-spacing: -0.01em;
-  color: #f5f5f4;
+  color: #ededef;
+}
+.hero-underline-wrap { position: relative; display: inline-block; }
+.hero-underline-svg {
+  position: absolute; left: -1%; bottom: -10px;
+  width: 102%; height: 20px; overflow: visible; pointer-events: none;
+}
+.hero-underline-path {
+  fill: none; stroke: url(#eduai-underline-grad); stroke-width: 5;
+  stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: floo-underline-draw 0.9s 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .hero-editorial-sub {
-  max-width: 610px;
-  font-size: clamp(0.92rem, 1.5vw, 1.05rem);
-  line-height: 1.65;
-  color: #d4d4d8;
-  margin-bottom: 2.2rem;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+  max-width: 640px;
+  font-size: clamp(0.95rem, 1.5vw, 1.1rem);
+  line-height: 1.6;
+  color: #a1a1aa;
+  margin-bottom: 2.1rem;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
 }
 
 /* Primary CTA + Overlapping Avatars & Rating */
@@ -215,23 +261,34 @@ body.in-platform .hero-top-controls {
   gap: 1.5rem; flex-wrap: wrap;
 }
 .hero-get-started {
-  display: inline-flex; align-items: center; gap: 0.9rem;
-  background: #f4f4f5; color: #090d16; border: 0;
+  position: relative; overflow: hidden;
+  display: inline-flex; align-items: center; gap: 0.85rem;
+  background: linear-gradient(180deg, #6b7ef9 0%, #4c60ef 100%);
+  color: #ffffff; border: 0;
   border-radius: 999px;
-  padding: 0.45rem 0.45rem 0.45rem 1.4rem;
-  font-family: var(--font-head); font-size: 0.96rem; font-weight: 600;
+  padding: 0.45rem 0.45rem 0.45rem 1.45rem;
+  font-family: var(--font-head); font-size: 0.98rem; font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  transition: transform 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 0 1px rgba(91, 112, 247, 0.6), 0 16px 40px -12px rgba(91, 112, 247, 0.85);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
 }
+.hero-btn-sweep {
+  position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
+  transform: skewX(-20deg);
+  background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.48), transparent);
+  animation: floo-button-sweep 3.8s ease-in-out infinite;
+  pointer-events: none;
+}
+.hero-btn-label { position: relative; z-index: 1; }
 .hero-get-started:hover {
-  background: #ffffff;
   transform: translateY(-2px);
-  box-shadow: 0 14px 36px rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 0 1px rgba(120, 184, 249, 0.75), 0 20px 46px -10px rgba(91, 112, 247, 0.95);
 }
 .hero-arrow-circle {
+  position: relative; z-index: 1;
   width: 36px; height: 36px; border-radius: 50%;
-  background: #090d16; color: #f4f4f5;
+  background: rgba(0, 0, 0, 0.42); color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 0.95rem; font-weight: 700;
   transition: transform 0.22s ease;
@@ -1095,7 +1152,7 @@ textarea.form-input { resize: vertical; }
     color: #000000 !important;
     overflow: visible !important;
   }
-  #light-speed-bg, #scene-dimmer, .eduai-navbar, .eduai-sidebar, .no-print, #global-footer, .hero-top-controls, .hero-screen {
+  #floo-bg, #scene-dimmer, .eduai-navbar, .eduai-sidebar, .no-print, #global-footer, .hero-top-controls, .hero-screen {
     display: none !important;
   }
   .eduai-stage-container {
