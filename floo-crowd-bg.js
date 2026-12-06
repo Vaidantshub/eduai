@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    EDUAI Layer-0 Background — Obsidian Aurora Orb + Parallax Walking Crowd
-   Adapted from components/ui/modren-and-stunning-hero-section.tsx
+   Low-Spec Optimized: cached viewport math, single-layer GPU transforms, auto-pause
    ═══════════════════════════════════════════════════════════════════════════ */
 (function () {
   "use strict";
@@ -33,10 +33,16 @@
 
     var mq = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
     var reducedMotion = !!(mq && mq.matches);
+    var nav = typeof navigator !== "undefined" ? navigator : {};
+    var lowSpec = (nav.hardwareConcurrency && nav.hardwareConcurrency <= 4) ||
+                  (nav.deviceMemory && nav.deviceMemory <= 4);
+    var minStepMs = lowSpec ? 32 : 0; // ~30fps on low-spec hardware, 60fps on desktop
 
+    var vwPx = (window.innerWidth || 1440) / 100;
     var people = [];
     var mx = 0;
     var tx = 0;
+    var paused = false;
     var last = (window.performance ? performance.now() : Date.now());
     var frame = 0;
 
@@ -59,11 +65,13 @@
 
       person.image.style.display = "block";
       person.image.src = PEEPS[Math.floor(Math.random() * PEEPS.length)];
-      person.image.style.filter = "blur(" + Math.max(0.04, (78 - t) * 0.05).toFixed(2) + "px)";
-      person.image.style.transform = "scaleX(" + person.dir + ")";
+      var blurPx = Math.max(0, (78 - t) * 0.05);
+      person.image.style.filter = blurPx >= 0.45 ? "blur(" + blurPx.toFixed(2) + "px)" : "none";
+      person.image.style.transform = person.dir < 0 ? "scaleX(-1)" : "";
     }
 
     var count = 64;
+    var frag = typeof document.createDocumentFragment === "function" ? document.createDocumentFragment() : null;
     for (var i = 0; i < count; i++) {
       var wrapper = document.createElement("div");
       wrapper.className = "floo-peep-wrap";
@@ -80,13 +88,16 @@
 
       element.appendChild(img);
       wrapper.appendChild(element);
-      crowd.appendChild(wrapper);
+      if (frag) frag.appendChild(wrapper);
+      else crowd.appendChild(wrapper);
 
       var person = { wrapper: wrapper, element: element, image: img, t: 31, dir: 1, speed: 6, x: 0, depth: 0 };
       place(person, true);
       people.push(person);
     }
+    if (frag) crowd.appendChild(frag);
 
+    // Combine walk X and pointer parallax into 1 pixel transform (halves compositor mutations & skips calc())
     function applyPositions(dt) {
       mx += (tx - mx) * 0.06;
       for (var i = 0; i < people.length; i++) {
@@ -95,30 +106,40 @@
           p.x += p.dir * p.speed * dt;
           if (p.x > 104 || p.x < -6) place(p, false);
         }
-        p.element.style.transform = "translate3d(calc(-50% + " + p.x.toFixed(2) + "vw), -50%, 0)";
-        p.wrapper.style.transform = "translate3d(" + (-mx * p.depth * 3).toFixed(2) + "vw, 0, 0)";
+        var px = (p.x - mx * p.depth * 3) * vwPx;
+        p.wrapper.style.transform = "translate3d(" + px.toFixed(1) + "px, 0, 0)";
       }
     }
 
     function animate(now) {
       frame = 0;
-      if (reducedMotion || document.hidden) return;
-      var dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      if (reducedMotion || paused || document.hidden) return;
+      var elapsed = now - last;
+      if (minStepMs > 0 && elapsed < minStepMs) {
+        frame = window.requestAnimationFrame(animate);
+        return;
+      }
+      var dt = Math.min(0.05, Math.max(0, elapsed / 1000));
       last = now;
       applyPositions(dt);
       frame = window.requestAnimationFrame(animate);
     }
 
     function kick() {
-      if (!frame && !reducedMotion && !document.hidden) {
+      if (!frame && !reducedMotion && !paused && !document.hidden) {
         last = window.performance ? performance.now() : Date.now();
         frame = window.requestAnimationFrame(animate);
       }
     }
 
+    window.addEventListener("resize", function () {
+      vwPx = (window.innerWidth || 1440) / 100;
+      if (reducedMotion || paused) applyPositions(0);
+    }, { passive: true });
+
     window.addEventListener("pointermove", function (event) {
-      var w = window.innerWidth || 1440;
-      tx = event.clientX / w - 0.5;
+      if (paused) return;
+      tx = event.clientX / (vwPx * 100 || 1440) - 0.5;
       if (reducedMotion) applyPositions(0);
     }, { passive: true });
 
@@ -139,7 +160,19 @@
     applyPositions(0);
     kick();
 
-    window.EDUAIFlooBg = { peopleCount: people.length, kick: kick };
+    window.EDUAIFlooBg = {
+      peopleCount: people.length,
+      kick: kick,
+      setPaused: function (nextPaused) {
+        paused = Boolean(nextPaused);
+        if (paused && frame) {
+          window.cancelAnimationFrame(frame);
+          frame = 0;
+        } else {
+          kick();
+        }
+      }
+    };
   }
 
   if (document.readyState === "loading") {

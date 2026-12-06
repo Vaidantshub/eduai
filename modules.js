@@ -38,6 +38,21 @@
     activeQuiz: null
   };
 
+  let activeFX = [];
+  function ownFX(ctrl) {
+    if (ctrl) activeFX.push(ctrl);
+    return ctrl;
+  }
+  function cleanupActiveFX() {
+    while (activeFX.length) {
+      const fx = activeFX.pop();
+      try {
+        if (typeof fx === "function") fx();
+        else if (fx && typeof fx.destroy === "function") fx.destroy();
+      } catch (_) {}
+    }
+  }
+
   function logActivity(moduleName, action, detail) {
     const item = {
       id: "act-" + Date.now(),
@@ -105,12 +120,12 @@
         const centralPbMount = container.querySelector("#central-prompt-bar-mount");
         let centralPb = null;
         if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && centralPbMount) {
-          centralPb = window.EDUAI_FX.mountPromptBar(centralPbMount, {
+          centralPb = ownFX(window.EDUAI_FX.mountPromptBar(centralPbMount, {
             inputId: "central-query",
             width: 760,
             placeholder: "e.g. Find Class 10 Science PYQs, or Create a lesson plan for Chemistry...",
             onSend: (text) => routeQuery(text)
-          });
+          }));
         }
         const qInput = container.querySelector("#central-query");
         const routeBtn = container.querySelector("#btn-central-route");
@@ -273,12 +288,12 @@
         let tutorPb = null;
         const tutorPbMount = container.querySelector("#tutor-prompt-bar-mount");
         if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && tutorPbMount) {
-          tutorPb = window.EDUAI_FX.mountPromptBar(tutorPbMount, {
+          tutorPb = ownFX(window.EDUAI_FX.mountPromptBar(tutorPbMount, {
             inputId: "tutor-prompt",
             width: 780,
             placeholder: "Ask Personal Tutor — type @ for CBSE notes or / for solve style...",
             onSend: (txt) => respondToDoubt(txt)
-          });
+          }));
         }
 
         const askBtn = container.querySelector("#tutor-btn-ask");
@@ -478,13 +493,13 @@
         let attachedImage = null;
 
         if (window.EDUAI_FX && window.EDUAI_FX.mountVoiceOrb && orbMount) {
-          orbCtrl = window.EDUAI_FX.mountVoiceOrb(orbMount, {
+          orbCtrl = ownFX(window.EDUAI_FX.mountVoiceOrb(orbMount, {
             onVoiceDetected(detected) {
               if (!orbActive) return;
               orbStatus.textContent = detected ? "Voice Detected — Listening" : "Listening — Speak now";
               orbStatus.style.color = detected ? "#fde68a" : "var(--mat-grid)";
             }
-          });
+          }));
         }
 
         function stopOrbAndSpeech() {
@@ -532,7 +547,7 @@
 
         let pbCtrl = null;
         if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && pbMount) {
-          pbCtrl = window.EDUAI_FX.mountPromptBar(pbMount, {
+          pbCtrl = ownFX(window.EDUAI_FX.mountPromptBar(pbMount, {
             inputId: "doubt-input",
             placeholder: "Ask a doubt, type @ for NCERT/images or / for solve style...",
             defaultEffort: "High",
@@ -561,7 +576,7 @@
               if (activeAbort) activeAbort.abort();
               if (pbCtrl) pbCtrl.setBusy(false);
             }
-          });
+          }));
         }
 
         const dInput = container.querySelector("#doubt-input");
@@ -718,12 +733,12 @@
         let voicePb = null;
         const voicePbMount = container.querySelector("#voice-prompt-bar-mount");
         if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && voicePbMount) {
-          voicePb = window.EDUAI_FX.mountPromptBar(voicePbMount, {
+          voicePb = ownFX(window.EDUAI_FX.mountPromptBar(voicePbMount, {
             inputId: "voice-transcript",
             width: 620,
             placeholder: "Speak into mic or type any CBSE question to solve & hear...",
             onSend: (txt) => processVoiceQuery(txt)
-          });
+          }));
         }
         const transcript = container.querySelector("#voice-transcript");
         const out = container.querySelector("#voice-output");
@@ -732,7 +747,8 @@
         const ballStage = container.querySelector("#voice-agent-ball");
         const ballPresetSel = container.querySelector("#voice-ball-preset");
         if (window.EDUAI_FX && window.EDUAI_FX.mountCrystalizedBall && ballStage) {
-          voiceBall = window.EDUAI_FX.mountCrystalizedBall(ballStage, { preset: "aurora", size: 0.74, interactive: true });
+          voiceBall = ownFX(window.EDUAI_FX.mountCrystalizedBall(ballStage, { preset: "aurora", size: 0.74, interactive: true }));
+          ownFX(() => { try { if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (_) {} });
           if (ballPresetSel) {
             ballPresetSel.addEventListener("change", () => {
               if (voiceBall) voiceBall.setPreset(ballPresetSel.value);
@@ -902,16 +918,16 @@
           <div id="img-output-area" class="tool-results-area"></div>
         `;
 
+        const analyzeBtn = container.querySelector("#btn-analyze-img");
         const imgPbMount = container.querySelector("#img-prompt-bar-mount");
         if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && imgPbMount) {
-          window.EDUAI_FX.mountPromptBar(imgPbMount, {
+          ownFX(window.EDUAI_FX.mountPromptBar(imgPbMount, {
             inputId: "img-prompt-note",
             width: 760,
             placeholder: "Ask a question about the uploaded photo/diagram (or click Scan below)...",
             onSend: () => { if (analyzeBtn) analyzeBtn.click(); }
-          });
+          }));
         }
-        const analyzeBtn = container.querySelector("#btn-analyze-img");
         const uploadInput = container.querySelector("#img-upload-input");
         const previewBox = container.querySelector("#img-upload-preview");
         const out = container.querySelector("#img-output-area");
@@ -1129,12 +1145,12 @@
         let pdfPb = null;
         const pdfPbMount = container.querySelector("#pdf-prompt-bar-mount");
         if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && pdfPbMount) {
-          pdfPb = window.EDUAI_FX.mountPromptBar(pdfPbMount, {
+          pdfPb = ownFX(window.EDUAI_FX.mountPromptBar(pdfPbMount, {
             inputId: "pdf-qinput",
             width: 780,
             placeholder: "Ask a question grounded in this PDF/document...",
             onSend: (txt) => runPdfQuery(txt)
-          });
+          }));
           pdfPb.setDraft("What are the main observations indicating a chemical reaction took place?");
         }
 
@@ -1194,13 +1210,15 @@
   window.EDUAI = {
     state,
     modules,
+    cleanupActiveFX,
     selectModule(id) {
+      cleanupActiveFX();
       state.currentModuleId = id;
       const mod = modules[id];
       const stage = document.getElementById("main-tool-stage");
       if (mod && stage) {
         mod.render(stage);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (typeof window.scrollTo === "function") window.scrollTo(0, 0);
       }
 
       // Update sidebar active classes

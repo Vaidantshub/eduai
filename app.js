@@ -211,6 +211,7 @@
       if (appShell) appShell.classList.remove("hidden");
       document.body.classList.add("in-platform");
       if (dimmer) dimmer.style.opacity = "0.28";
+      if (window.EDUAIFlooBg && window.EDUAIFlooBg.setPaused) window.EDUAIFlooBg.setPaused(true);
       if (window.EDUAI) window.EDUAI.selectModule(moduleId);
       playClick();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -221,6 +222,8 @@
       if (heroScreen) heroScreen.classList.remove("hidden");
       document.body.classList.remove("in-platform");
       if (dimmer) dimmer.style.opacity = "0";
+      if (window.EDUAI && window.EDUAI.cleanupActiveFX) window.EDUAI.cleanupActiveFX();
+      if (window.EDUAIFlooBg && window.EDUAIFlooBg.setPaused) window.EDUAIFlooBg.setPaused(false);
       playClick();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }

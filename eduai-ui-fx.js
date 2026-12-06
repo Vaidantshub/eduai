@@ -11,6 +11,9 @@
 
   const REDUCED_MOTION = () =>
     Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const NAV = typeof navigator !== "undefined" ? navigator : {};
+  const IS_LOW_SPEC = Boolean((NAV.hardwareConcurrency && NAV.hardwareConcurrency <= 4) || (NAV.deviceMemory && NAV.deviceMemory <= 4));
+  const CAP_DPR = (cap = 1.5) => (IS_LOW_SPEC ? 1 : Math.min(window.devicePixelRatio || 1, cap));
 
   // ── 1. ElectricLogo ──────────────────────────────────────────────────
   function mountElectricLogo(container, opts = {}) {
@@ -47,7 +50,7 @@
     function resize() {
       w = Math.max(24, container.clientWidth || 64);
       h = Math.max(24, container.clientHeight || 64);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = CAP_DPR(1.5);
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -78,44 +81,19 @@
       ro = new ResizeObserver(resize);
       ro.observe(container);
     }
+    let io = null;
+    let onScreen = true;
     resize();
 
-    function traceBolt(jitter, phaseOffset, amp) {
-      const s = (Math.min(w, h) * scale) / 64;
-      const ox = w / 2 - 32 * s;
-      const oy = h / 2 - 32 * s;
-      ctx.beginPath();
-      for (let i = 0; i < BOLT_PTS.length; i++) {
-        const [x0, y0] = BOLT_PTS[i];
-        const [x1, y1] = BOLT_PTS[(i + 1) % BOLT_PTS.length];
-        const steps = 4;
-        for (let k = 0; k < steps; k++) {
-          const u = k / steps;
-          let px = ox + (x0 + (x1 - x0) * u) * s;
-          let py = oy + (y0 + (y1 - y0) * u) * s;
-          if (jitter > 0) {
-            const dx = px - pointer.x;
-            const dy = py - pointer.y;
-            const dist = Math.hypot(dx, dy);
-            const boost = pointer.over ? Math.max(0, 1 - dist / (w * 0.6)) : 0;
-            const n = Math.sin(t * 7.5 + phaseOffset + i * 2.1 + k * 1.4) *
-                      Math.cos(t * 4.3 + i * 1.7 + k);
-            const j = jitter * (1 + boost * 1.8 + pointer.pulse * 2.2) * amp;
-            px += n * j;
-            py += Math.cos(t * 6.2 + k * 2.3 + phaseOffset) * j * 0.7;
-          }
-          if (i === 0 && k === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-      }
-      ctx.closePath();
-    }
-
     let prev = performance.now();
+    let lastDraw = 0;
     function frame(now) {
       if (dead) return;
       raf = requestAnimationFrame(frame);
-      if (document.hidden) return;
+      if (document.hidden || !onScreen) return;
+      // Throttle idle navbar bolt to ~24fps; full speed on hover/pulse
+      if (!pointer.over && pointer.pulse <= 0 && (now - lastDraw) < (IS_LOW_SPEC ? 45 : 32)) return;
+      lastDraw = now;
       const dt = Math.min(0.05, Math.max(0, (now - prev) / 1000));
       prev = now;
       const motion = REDUCED_MOTION() ? 0.15 : 1;
@@ -123,26 +101,37 @@
       pointer.pulse = Math.max(0, pointer.pulse - dt * 2.2);
 
       ctx.clearRect(0, 0, w, h);
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
       const count = Math.max(1, Math.min(6, strands));
       for (let s = count - 1; s >= 0; s--) {
         const isCore = s === 0;
         const amp = (Math.min(w, h) / 64) * (isCore ? 0.45 : 1.1 + s * 0.45);
-        ctx.save();
-        ctx.lineJoin = "round";
-        ctx.lineCap = "round";
-        ctx.shadowColor = glowColor;
-        ctx.shadowBlur = isCore ? 14 + pointer.pulse * 12 : 8;
-        ctx.strokeStyle = isCore ? color : glowColor;
-        ctx.globalAlpha = isCore ? 0.98 : Math.max(0.2, 0.55 - s * 0.1);
-        ctx.lineWidth = isCore ? Math.max(1.5, w * 0.03) : Math.max(0.9, w * 0.015);
         traceBolt(isCore ? 0.65 : 1.15, s * 1.9, amp);
-        ctx.stroke();
-        if (isCore) {
+        if (!isCore) {
+          // Fast soft halo stroke without Canvas2D shadowBlur CPU cost
+          ctx.strokeStyle = glowColor;
+          ctx.globalAlpha = Math.max(0.15, 0.42 - s * 0.08);
+          ctx.lineWidth = Math.max(2.2, w * 0.045);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = glowColor;
+          ctx.globalAlpha = 0.28 + pointer.pulse * 0.2;
+          ctx.lineWidth = Math.max(3.6, w * 0.09);
+          ctx.stroke();
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = 0.98;
+          ctx.lineWidth = Math.max(1.5, w * 0.03);
+          ctx.stroke();
           ctx.fillStyle = "rgba(173, 109, 255, 0.18)";
           ctx.fill();
         }
-        ctx.restore();
       }
+      ctx.globalAlpha = 1;
+    }
+    if (typeof IntersectionObserver === "function") {
+      io = new IntersectionObserver((es) => { onScreen = es.some((x) => x.isIntersecting); });
+      io.observe(container);
     }
     raf = requestAnimationFrame(frame);
 
@@ -151,6 +140,7 @@
         dead = true;
         cancelAnimationFrame(raf);
         if (ro) ro.disconnect();
+        if (io) io.disconnect();
         canvas.removeEventListener("pointermove", onMove);
         canvas.removeEventListener("pointerdown", onDown);
         canvas.removeEventListener("pointerleave", onLeave);
@@ -509,10 +499,17 @@
     let dead = false;
     let manualPulse = 0;
 
+    let onScreenOrb = true;
+    let ioOrb = null;
+    if (typeof IntersectionObserver === "function") {
+      ioOrb = new IntersectionObserver((es) => { onScreenOrb = es.some((x) => x.isIntersecting); });
+      ioOrb.observe(container);
+    }
+
     function resize() {
       const w = Math.max(80, container.clientWidth || 160);
       const h = Math.max(80, container.clientHeight || 160);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = CAP_DPR(1.5);
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
@@ -578,10 +575,13 @@
     resize();
 
     let prev = performance.now();
+    let lastOrbDraw = 0;
     function tick(now) {
       if (dead) return;
       raf = requestAnimationFrame(tick);
-      if (document.hidden) return;
+      if (document.hidden || !onScreenOrb) return;
+      if (!voiceActive && manualPulse <= 0.01 && (now - lastOrbDraw) < (IS_LOW_SPEC ? 42 : 30)) return;
+      lastOrbDraw = now;
       const dt = Math.min(0.05, Math.max(0, (now - prev) / 1000));
       prev = now;
       manualPulse = Math.max(0, manualPulse - dt * 1.4);
@@ -632,6 +632,7 @@
         dead = true;
         cancelAnimationFrame(raf);
         if (ro) ro.disconnect();
+        if (ioOrb) ioOrb.disconnect();
         stopVoice();
         if (gl) gl.getExtension("WEBGL_lose_context")?.loseContext();
       }
@@ -672,7 +673,7 @@
 
     const ARCS = 4;
     const PULSES = 3;
-    const PIXEL_BUDGET = 3e6;
+    const PIXEL_BUDGET = IS_LOW_SPEC ? 900000 : 1800000;
     const SURGE_SPEED = 560;
     const HALF_PI = Math.PI / 2;
 
@@ -906,7 +907,7 @@ void main(){
       const w = Math.max(1, el.offsetWidth || el.clientWidth || 320);
       const h = Math.max(1, el.offsetHeight || el.clientHeight || 88);
       const cw = w + MARGIN * 2, ch = h + MARGIN * 2;
-      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(PIXEL_BUDGET / (cw * ch)));
+      const ratio = Math.min(CAP_DPR(1.5), Math.sqrt(PIXEL_BUDGET / (cw * ch)));
       const pw = Math.max(1, Math.round(cw * ratio)), ph = Math.max(1, Math.round(ch * ratio));
       if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
       canvas.style.width = `${cw}px`; canvas.style.height = `${ch}px`;
@@ -922,9 +923,17 @@ void main(){
       const bow = Math.min(MARGIN - 30, len * (0.14 + Math.random() * 0.16) + 5);
       return { ax: a.x, ay: a.y, bx: b.x, by: b.y, bow: ((-dy / len) * mid.nx + (dx / len) * mid.ny) >= 0 ? bow : -bow, seed: 1 + Math.random() * 60, born: now, life: 0.35 + Math.random() * 0.45 };
     };
+    let lastDrawEb = 0;
     const frame = (now) => {
       raf = 0;
       if (dead || !visible || document.hidden) return;
+      // Pace GPU shader cleanly: 30fps on low-spec or idle cursor, full FPS on hover/jolt
+      const minGap = (IS_LOW_SPEC || (!pointer.near && pulses.length === 0)) ? 32 : 0;
+      if (minGap > 0 && (now - lastDrawEb) < minGap) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      lastDrawEb = now;
       const reduced = REDUCED_MOTION();
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000 || 0));
       last = Math.max(last, now);
@@ -1399,9 +1408,10 @@ void main(){
       };
     }
 
-    document.addEventListener("pointerdown", (e) => {
+    const onDocDown = (e) => {
       if (!root.contains(e.target) && menuKind) { menuKind = null; renderMenu(); syncUI(); }
-    });
+    };
+    document.addEventListener("pointerdown", onDocDown);
 
     syncUI();
 
@@ -1423,6 +1433,7 @@ void main(){
       destroy() {
         cancelAnimationFrame(sparkRaf);
         cancelAnimationFrame(morphRaf);
+        document.removeEventListener("pointerdown", onDocDown);
         if (ebCtrl) ebCtrl.destroy();
       }
     };
@@ -1864,7 +1875,7 @@ void main(){
     let preset = PRESETS[opts.preset] || PRESETS.aurora;
     const sizeFrac = opts.size || 0.74;
     const interactive = opts.interactive !== false;
-    const dustTotal = Math.min(260, Math.max(80, Math.round((opts.particleCount || 15000) / 70)));
+    const dustTotal = IS_LOW_SPEC ? 110 : Math.min(220, Math.max(80, Math.round((opts.particleCount || 15000) / 70)));
 
     container.classList.add("crystalized-ball");
     const canvas = document.createElement("canvas");
@@ -1908,7 +1919,7 @@ void main(){
     function resize() {
       w = Math.max(96, container.clientWidth || 210);
       h = Math.max(96, container.clientHeight || 210);
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = CAP_DPR(1.5);
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1957,12 +1968,21 @@ void main(){
     }
     resize();
 
+    let ioBall = null;
+    let onScreenBall = true;
+    if (typeof IntersectionObserver === "function") {
+      ioBall = new IntersectionObserver((es) => { onScreenBall = es.some((x) => x.isIntersecting); });
+      ioBall.observe(container);
+    }
     const reduced = REDUCED_MOTION();
     let prev = performance.now();
+    let lastDrawBall = 0;
     function frame(now) {
       if (!alive) return;
       raf = requestAnimationFrame(frame);
-      if (document.hidden) return;
+      if (document.hidden || !onScreenBall) return;
+      if (IS_LOW_SPEC && !pointer.inside && surge <= 0.04 && externalSurge <= 0.04 && (now - lastDrawBall) < 32) return;
+      lastDrawBall = now;
       const dt = Math.min(0.05, Math.max(0.004, (now - prev) / 1000));
       prev = now;
 
@@ -2091,6 +2111,7 @@ void main(){
         alive = false;
         cancelAnimationFrame(raf);
         if (ro) ro.disconnect();
+        if (ioBall) ioBall.disconnect();
       }
     };
   }
