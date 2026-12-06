@@ -315,9 +315,9 @@
   function modeBadgeHtml(isLive, provider, model, elapsedSec) {
     if (isLive) {
       const timing = elapsedSec != null ? ` • Done in ${elapsedSec}s` : "";
-      return `<span class="tag-verified" title="Generated live via ${escapeHtml(model || '')}">✨ Live AI (${escapeHtml(provider || 'Groq')})${escapeHtml(timing)}</span>`;
+      return `<span class="tag-verified" title="Generated live via ${escapeHtml(model || '')}">Live AI (${escapeHtml(provider || 'Groq')})${escapeHtml(timing)}</span>`;
     }
-    return `<span class="tag-meta ai-offline-badge" style="cursor:pointer;" onclick="window.EDUAI_AI.openSettingsModal()">📦 Offline Demo • Click to Connect Groq Key</span>`;
+    return `<span class="tag-meta ai-offline-badge" style="cursor:pointer;" onclick="window.EDUAI_AI.openSettingsModal()">Offline Demo • Connect Groq Key</span>`;
   }
 
   async function runTool({ outputEl, loadingText, buildPrompt, expectJson = false, temperature = 0.4, maxTokens = 2048, modelOverride, signal, onSuccess, onFallback }) {
@@ -347,7 +347,7 @@
         });
       }
     } else {
-      outputEl.innerHTML = `<div class="loading-spinner">⚡ ${escapeHtml(loadingText || "Thinking with Groq AI...")}</div>`;
+      outputEl.innerHTML = `<div class="loading-spinner">${escapeHtml(loadingText || "Thinking with Groq AI...")}</div>`;
     }
 
     try {
@@ -365,8 +365,8 @@
           <div id="ai-err-lattice" style="margin-bottom: 0.5rem;"></div>
           <p style="margin: 0.4rem 0; color: #fecaca;">${escapeHtml(err.name === "AbortError" ? "Generation stopped by user." : err.message)}</p>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.8rem;">
-            <button type="button" id="ai-err-settings" class="btn-primary btn-small">🔑 Check Groq Key & Model</button>
-            ${onFallback ? `<button type="button" id="ai-err-fallback" class="btn-outline btn-small">📦 View Offline Sample Instead</button>` : ""}
+            <button type="button" id="ai-err-settings" class="btn-primary btn-small">Check Groq Key & Model</button>
+            ${onFallback ? `<button type="button" id="ai-err-fallback" class="btn-outline btn-small">View Offline Sample</button>` : ""}
           </div>
         </div>
       `;
@@ -400,7 +400,7 @@
         btn.title = `Live Groq AI Connected (${cfg.model}). Click to change.`;
       } else {
         btn.classList.remove("ai-live-active");
-        btn.innerHTML = `<span>🔑 Groq Key</span>`;
+        btn.innerHTML = `<span>Groq Key</span>`;
         btn.title = "Connect Groq API Key";
       }
     });
@@ -416,7 +416,7 @@
       <div class="ai-modal-card" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
         <div class="ai-modal-head">
           <div>
-            <h3 id="ai-modal-title">⚡ Connect Groq Live AI</h3>
+            <h3 id="ai-modal-title">Settings &amp; Groq AI</h3>
             <p style="font-size: 0.82rem; color: #cbd5e1; margin-top: 0.2rem;">
               Stored safely only in your browser (<code>localStorage</code>) — never uploaded to GitHub.
             </p>
@@ -425,6 +425,14 @@
         </div>
 
         <div class="ai-modal-body">
+          <div class="settings-prefs-row">
+            <span class="ui-nav-btn ai-key-status-btn" title="Groq Connection Status">Groq Key</span>
+            <div class="settings-prefs-actions">
+              <button type="button" id="btn-font" class="ui-nav-btn" aria-label="Change typography style" title="Switch typography: Poppins / Plus Jakarta / System">Aa</button>
+              <button type="button" id="btn-sound" class="ui-nav-btn" aria-label="Toggle sound" title="Toggle click sound effects">Sound: Off</button>
+            </div>
+          </div>
+
           <div class="form-group">
             <label>1. AI Provider:</label>
             <select id="ai-cfg-provider" class="form-input">
@@ -437,7 +445,7 @@
             <label>2. Paste Groq API Key:</label>
             <div style="display: flex; gap: 0.4rem;">
               <input type="password" id="ai-cfg-key" class="form-input" autocomplete="off" placeholder="gsk_..." />
-              <button type="button" id="ai-cfg-toggle-vis" class="btn-outline btn-small" title="Show/Hide Key">👁️</button>
+              <button type="button" id="ai-cfg-toggle-vis" class="btn-outline btn-small" title="Show/Hide Key">Show</button>
             </div>
           </div>
 
@@ -458,10 +466,10 @@
         </div>
 
         <div class="ai-modal-footer">
-          <button type="button" id="ai-cfg-clear" class="btn-outline btn-small">🗑️ Reset to Default</button>
+          <button type="button" id="ai-cfg-clear" class="btn-outline btn-small">Reset to Default</button>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button type="button" id="ai-cfg-test" class="btn-outline">⚡ Test Connection</button>
-            <button type="button" id="ai-cfg-save" class="btn-primary">💾 Save & Activate Groq</button>
+            <button type="button" id="ai-cfg-test" class="btn-outline">Test Connection</button>
+            <button type="button" id="ai-cfg-save" class="btn-primary">Save &amp; Activate Groq</button>
           </div>
         </div>
       </div>
@@ -494,9 +502,27 @@
 
     pSelect.addEventListener("change", () => syncProviderFields(false));
 
-    modal.querySelector("#ai-cfg-toggle-vis").addEventListener("click", () => {
+    const toggleVisBtn = modal.querySelector("#ai-cfg-toggle-vis");
+    toggleVisBtn.addEventListener("click", () => {
       keyInput.type = keyInput.type === "password" ? "text" : "password";
+      toggleVisBtn.textContent = keyInput.type === "password" ? "Show" : "Hide";
     });
+
+    const fontBtn = modal.querySelector("#btn-font");
+    if (fontBtn) {
+      fontBtn.addEventListener("click", () => {
+        if (window.EDUAI_PREFS) fontBtn.textContent = window.EDUAI_PREFS.cycleFont();
+      });
+    }
+    const soundBtn = modal.querySelector("#btn-sound");
+    if (soundBtn) {
+      soundBtn.addEventListener("click", () => {
+        if (window.EDUAI_PREFS) {
+          window.EDUAI_PREFS.toggleSound();
+          soundBtn.textContent = window.EDUAI_PREFS.getSoundLabel();
+        }
+      });
+    }
 
     modal.querySelector("#ai-modal-close").addEventListener("click", closeSettingsModal);
     modal.addEventListener("click", (e) => {
@@ -562,6 +588,13 @@
       : escapeHtml(p.helpText);
     modal.querySelector("#ai-cfg-endpoint-group").style.display = p.id === "custom" ? "flex" : "none";
     modal.querySelector("#ai-model-suggestions").innerHTML = p.models.map(m => `<option value="${m}">`).join("");
+    if (window.EDUAI_PREFS) {
+      const fb = modal.querySelector("#btn-font");
+      const sb = modal.querySelector("#btn-sound");
+      if (fb) fb.textContent = window.EDUAI_PREFS.getFontLabel();
+      if (sb) sb.textContent = window.EDUAI_PREFS.getSoundLabel();
+    }
+    updateStatusUI();
 
     modal.classList.remove("hidden");
   }

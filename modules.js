@@ -61,8 +61,8 @@
           <span class="tool-section-badge">Section ${module.section} • ${module.badge}</span>
           <span class="tool-id-badge">Tool #${module.id}</span>
           ${aiReady
-            ? `<span class="tag-verified">✨ Live AI Active</span>`
-            : `<span class="tag-meta" style="cursor:pointer;" onclick="window.EDUAI_AI && window.EDUAI_AI.openSettingsModal()">🔑 Offline Demo (Click to Add API Key)</span>`}
+            ? `<span class="tag-verified">Live AI Active</span>`
+            : `<span class="tag-meta"style="cursor:pointer;"onclick="window.EDUAI_AI && window.EDUAI_AI.openSettingsModal()">Offline Demo (Click to Add API Key)</span>`}
         </div>
         <h2 class="tool-title">${module.icon} ${module.name}</h2>
         <p class="tool-purpose"><strong>Purpose:</strong> ${module.desc}</p>
@@ -144,7 +144,7 @@
               <div style="display: flex; gap: 0.5rem;">
                 <input type="text" id="pyq-search" class="form-input" placeholder="e.g. balancing iron water, concave mirror focal length, double circulation..." />
                 <button id="pyq-btn-search" class="btn-primary">Search PYQs</button>
-                <button id="pyq-btn-demo" class="btn-outline">⚡ Exhibition Sample</button>
+                <button id="pyq-btn-demo"class="btn-outline">Exhibition Sample</button>
               </div>
             </div>
           </div>
@@ -185,7 +185,6 @@
             if (filtered.length === 0) {
               resultsArea.innerHTML = `
                 <div class="empty-state-box">
-                  <span style="font-size: 2.5rem;">🔍</span>
                   <h3>No exact questions found matching the filter</h3>
                   <p>Try resetting the year or searching for a broader term like "mirror", "reactions", or "circulation".</p>
                 </div>
@@ -198,7 +197,7 @@
             resultsArea.innerHTML = `
               <div class="results-header-bar">
                 <span><strong>Found ${filtered.length} Verified Questions</strong> from Official CBSE Papers (2015–2024)</span>
-                <button id="btn-create-practice-set" class="btn-small btn-primary">📑 Export as Practice Set (${filtered.length})</button>
+                <button id="btn-create-practice-set"class="btn-small btn-primary">Export as Practice Set (${filtered.length})</button>
               </div>
               <div class="pyq-list">
                 ${filtered.map(q => `
@@ -221,8 +220,8 @@
                     </div>
 
                     <div class="pyq-actions" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                      <button class="btn-small btn-outline btn-toggle-exp" data-target="exp-${q.id}">💡 View Official CBSE Solution</button>
-                      <button class="btn-small btn-outline btn-ai-pyq-exp" data-id="${q.id}">✨ AI Step-by-Step Explain</button>
+                      <button class="btn-small btn-outline btn-toggle-exp"data-target="exp-${q.id}">View Official CBSE Solution</button>
+                      <button class="btn-small btn-outline btn-ai-pyq-exp"data-id="${q.id}">AI Step-by-Step Explain</button>
                     </div>
 
                     <div id="exp-${q.id}" class="pyq-explanation hidden">
@@ -244,7 +243,7 @@
                 const target = document.getElementById(btn.getAttribute("data-target"));
                 if (target) {
                   target.classList.toggle("hidden");
-                  btn.textContent = target.classList.contains("hidden") ? "💡 View Official CBSE Solution" : "Hide Solution";
+                  btn.textContent = target.classList.contains("hidden") ? "View Official CBSE Solution" : "Hide Solution";
                 }
               });
             });
@@ -339,8 +338,8 @@
               <input type="text" id="p80-custom" class="form-input" placeholder="e.g. Trigonometry, Carbon and its Compounds, Nationalism in India..." />
             </div>
             <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button id="p80-btn-run" class="btn-primary">⚡ Calculate Pareto Distribution</button>
-              <button id="p80-btn-ai" class="btn-outline">✨ AI Custom Chapter 80/20</button>
+              <button id="p80-btn-run"class="btn-primary">Calculate Pareto Distribution</button>
+              <button id="p80-btn-ai"class="btn-outline">AI Custom Chapter 80/20</button>
             </div>
           </div>
 
@@ -420,11 +419,11 @@
                 </div>
 
                 <!-- Recommended Sequence Grid -->
-                <h4 style="margin: 1.5rem 0 0.8rem; font-size: 1.15rem; color: #f8fafc;">📋 Recommended Revision Order</h4>
+                <h4 style="margin: 1.5rem 0 0.8rem; font-size: 1.15rem; color: #f8fafc;">Recommended Revision Order</h4>
                 <div class="pareto-tier-grid">
                   <div class="tier-col tier-high">
                     <div class="tier-header">
-                      <span>🔥 Priority 1: High Frequency (8–10 Years)</span>
+                      <span>Priority 1: High Frequency (8–10 Years)</span>
                       <span class="tier-count">${highFreq.length} Topics</span>
                     </div>
                     <div class="tier-body">
@@ -443,7 +442,7 @@
 
                   <div class="tier-col tier-med">
                     <div class="tier-header">
-                      <span>⚡ Priority 2: Medium Frequency (5–7 Years)</span>
+                      <span>Priority 2: Medium Frequency (5–7 Years)</span>
                       <span class="tier-count">${medFreq.length} Topics</span>
                     </div>
                     <div class="tier-body">
@@ -462,7 +461,7 @@
 
                   <div class="tier-col tier-low">
                     <div class="tier-header">
-                      <span>🌱 Priority 3: Low Frequency (&lt;5 Years)</span>
+                      <span>Priority 3: Low Frequency (&lt;5 Years)</span>
                       <span class="tier-count">${lowFreq.length} Topics</span>
                     </div>
                     <div class="tier-body">
@@ -528,11 +527,11 @@
             <div class="form-group" style="margin-top: 1rem;">
               <label>Select Pedagogical Learning Mode:</label>
               <div class="mode-pill-selector">
-                <button class="mode-pill active" data-mode="concept">💡 Concept Mode</button>
-                <button class="mode-pill" data-mode="beginner">🌱 Beginner Mode</button>
-                <button class="mode-pill" data-mode="exam">🎯 Exam Mode</button>
-                <button class="mode-pill" data-mode="practice">✍️ Practice Mode</button>
-                <button class="mode-pill" data-mode="hint">🔍 Hint Mode</button>
+                <button class="mode-pill active"data-mode="concept">Concept Mode</button>
+                <button class="mode-pill"data-mode="beginner">Beginner Mode</button>
+                <button class="mode-pill"data-mode="exam">Exam Mode</button>
+                <button class="mode-pill"data-mode="practice">Practice Mode</button>
+                <button class="mode-pill"data-mode="hint">Hint Mode</button>
               </div>
             </div>
 
@@ -582,7 +581,7 @@
               explanation = `
                 <div class="tutor-response-box">
                   <div class="tutor-response-header">
-                    <span class="tag-meta">🌱 Beginner Mode • Concave Mirror & Headlights</span>
+                    <span class="tag-meta">Beginner Mode • Concave Mirror & Headlights</span>
                     <span class="tag-meta">${lang}</span>
                   </div>
                   <h4>1. What Does This Mean?</h4>
@@ -593,7 +592,7 @@
             } else if (selectedMode === "exam") {
               explanation = `
                 <div class="tutor-response-box">
-                  <div class="tutor-response-header"><span class="tag-meta">🎯 Exam Mode • CBSE Model Answer (2 Marks)</span></div>
+                  <div class="tutor-response-header"><span class="tag-meta">Exam Mode • CBSE Model Answer (2 Marks)</span></div>
                   <h4>Q: Why are concave mirrors used in car headlights?</h4>
                   <div class="exam-answer-box">
                     <p>Concave mirrors are used as reflectors in automobile headlights because when a light source (bulb) is placed at the <strong>principal focus (F)</strong> of a concave mirror, the reflected rays emerge as a <strong>powerful parallel beam of light</strong> that travels a long distance along the road without dispersing.</p>
@@ -602,14 +601,14 @@
             } else if (selectedMode === "hint") {
               explanation = `
                 <div class="tutor-response-box">
-                  <div class="tutor-response-header"><span class="tag-meta">🔍 Hint Mode • Step-by-Step Clues</span></div>
+                  <div class="tutor-response-header"><span class="tag-meta">Hint Mode • Step-by-Step Clues</span></div>
                   <div class="hint-step"><strong>Hint 1:</strong> Think about the shape of a concave mirror. Does it converge rays or diverge rays?</div>
                   <div class="hint-step" style="margin-top: 0.5rem;"><strong>Hint 2:</strong> What happens to light rays coming from the principal focus when they hit a concave mirror?</div>
                 </div>`;
             } else {
               explanation = `
                 <div class="tutor-response-box">
-                  <div class="tutor-response-header"><span class="tag-meta">💡 Concept Mode • Full Pedagogical Breakdown</span></div>
+                  <div class="tutor-response-header"><span class="tag-meta">Concept Mode • Full Pedagogical Breakdown</span></div>
                   <h4>1. Concept Definition & Optical Geometry</h4>
                   <p>When the filament of a headlight bulb is positioned precisely at the <strong>Principal Focus (F)</strong>, incident rays reflect parallel to the principal axis (<code>1/f = 1/v + 1/u</code>, when <code>u = -f</code>, <code>v → ∞</code>).</p>
                   <h4>2. Common Mistake to Avoid</h4>
@@ -620,7 +619,7 @@
             explanation = `
               <div class="tutor-response-box">
                 <div class="tutor-response-header">
-                  <span class="tag-meta">💡 Tutor Response • ${selectedMode.toUpperCase()} MODE</span>
+                  <span class="tag-meta">Tutor Response • ${selectedMode.toUpperCase()} MODE</span>
                   <span class="tag-meta">${window.EDUAI_AI.escapeHtml(lang)}</span>
                 </div>
                 <h4>Doubt Analysis: "${window.EDUAI_AI.escapeHtml(prompt)}"</h4>
@@ -749,8 +748,8 @@
             </div>
 
             <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button id="quiz-btn-start" class="btn-primary">🚀 Launch Adaptive Smart Quiz</button>
-              <button id="quiz-btn-bank" class="btn-outline">📦 Use Built-in Question Bank</button>
+              <button id="quiz-btn-start"class="btn-primary">Launch Adaptive Smart Quiz</button>
+              <button id="quiz-btn-bank"class="btn-outline">Use Built-in Question Bank</button>
             </div>
           </div>
 
@@ -876,21 +875,21 @@
                   <div>
                     <h3>Diagnostic Quiz Assessment Report</h3>
                     <p style="color: #cbd5e1; margin-top: 0.3rem;">
-                      ${pct >= 80 ? '🎉 Excellent mastery! You demonstrated strong retention of key CBSE principles.' :
-                        pct >= 50 ? '👍 Good foundational understanding. Focus on the weak concepts highlighted below.' :
-                        '⚠️ Needs focused revision. We recommend reviewing the 80/20 core concepts.'}
+                      ${pct >= 80 ? 'Excellent mastery! You demonstrated strong retention of key CBSE principles.' :
+                        pct >= 50 ? 'Good foundational understanding. Focus on the weak concepts highlighted below.' :
+                        'Needs focused revision. We recommend reviewing the 80/20 core concepts.'}
                     </p>
                   </div>
                 </div>
 
                 <div class="concept-breakdown-row" style="margin: 1.5rem 0;">
                   <div class="concept-col concept-strong">
-                    <h4>🟢 Strong Concepts Demonstrated:</h4>
+                    <h4>Strong Concepts Demonstrated:</h4>
                     <ul>${[...strongConcepts].length > 0 ? [...strongConcepts].map(c => `<li>✓ ${window.EDUAI_AI.escapeHtml(c)}</li>`).join("") : '<li>Keep practicing to establish strong mastery!</li>'}</ul>
                   </div>
                   <div class="concept-col concept-weak">
-                    <h4>🔴 Concepts Requiring Focused Review:</h4>
-                    <ul>${[...weakConcepts].length > 0 ? [...weakConcepts].map(c => `<li>⚠️ ${window.EDUAI_AI.escapeHtml(c)}</li>`).join("") : '<li>No critical learning gaps found!</li>'}</ul>
+                    <h4>Concepts Requiring Focused Review:</h4>
+                    <ul>${[...weakConcepts].length >0 ? [...weakConcepts].map(c =>`<li>${window.EDUAI_AI.escapeHtml(c)}</li>`).join("") : '<li>No critical learning gaps found!</li>'}</ul>
                   </div>
                 </div>
 
@@ -915,7 +914,7 @@
                 </div>
 
                 <div style="margin-top: 1.5rem; display: flex; gap: 0.5rem;">
-                  <button id="btn-retake-quiz" class="btn-primary">🔄 Retake Another Adaptive Quiz</button>
+                  <button id="btn-retake-quiz"class="btn-primary">Retake Another Adaptive Quiz</button>
                 </div>
               </div>
             `;
@@ -937,7 +936,7 @@
           if (subject !== "All") bank = bank.filter(q => q.subject === subject);
           if (diff !== "All") bank = bank.filter(q => q.difficulty === diff);
           if (bank.length === 0) bank = [...QUIZ_BANK];
-          startQuizWithQuestions(bank.slice(0, count), "📦 Offline Bank");
+          startQuizWithQuestions(bank.slice(0, count), "Offline Bank");
         }
 
         bankBtn.addEventListener("click", launchOfflineBank);
@@ -962,7 +961,7 @@
                 launchOfflineBank();
                 return;
               }
-              startQuizWithQuestions(qs, `✨ Live AI (${res.provider})`);
+              startQuizWithQuestions(qs, `Live AI (${res.provider})`);
             },
             onFallback: launchOfflineBank
           });
@@ -982,7 +981,7 @@
                 <select id="eval-qselect" class="form-input">
                   <option value="photosynthesis">Explain photosynthesis: balanced equation & 3 events (5 Marks)</option>
                   <option value="respiration_exothermic">Why is respiration considered an exothermic reaction? (2 Marks)</option>
-                  <option value="custom">✍️ Custom Board Question (Live AI)</option>
+                  <option value="custom">Custom Board Question (Live AI)</option>
                 </select>
               </div>
               <div class="form-group" id="eval-custom-wrap" style="display: none;">
@@ -1051,7 +1050,7 @@
                 </div>
 
                 <div class="eval-col eval-gaps">
-                  <h4>⚠️ Missing Elements & Marking Points (${missing.length}):</h4>
+                  <h4>Missing Elements & Marking Points (${missing.length}):</h4>
                   <ul>
                     ${missing.length > 0 ?
                       missing.map(k => `<li><span class="chk-red">✗</span> ${window.EDUAI_AI.escapeHtml(k)}</li>`).join("") :
@@ -1061,7 +1060,7 @@
               </div>
 
               <div class="model-answer-box" style="margin-top: 1.5rem;">
-                <h4>📖 Model Answer & CBSE Recommended Structure:</h4>
+                <h4>Model Answer & CBSE Recommended Structure:</h4>
                 <p style="line-height: 1.6; margin-top: 0.5rem;">${window.EDUAI_AI.escapeHtml(modelAnswer).replace(/\\n|\n/g, '<br/>')}</p>
               </div>
 
@@ -1182,7 +1181,7 @@
             </div>
 
             <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
-              <button id="paper-btn-gen" class="btn-primary">📑 Generate Custom Examination Paper</button>
+              <button id="paper-btn-gen"class="btn-primary">Generate Custom Examination Paper</button>
             </div>
           </div>
 
@@ -1209,8 +1208,8 @@
                 <div class="paper-controls no-print" style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem; justify-content: space-between; align-items: center; flex-wrap: wrap;">
                   ${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}
                   <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                    <button id="btn-print-paper" class="btn-primary btn-small">🖨️ Print / Save as PDF</button>
-                    <button id="btn-toggle-keys" class="btn-outline btn-small">🔑 Toggle Answer Key & Marking Scheme</button>
+                    <button id="btn-print-paper"class="btn-primary btn-small">Print / Save as PDF</button>
+                    <button id="btn-toggle-keys"class="btn-outline btn-small">Toggle Answer Key & Marking Scheme</button>
                   </div>
                 </div>
 
@@ -1248,7 +1247,7 @@
                 `).join("")}
 
                 <div id="paper-marking-scheme" class="marking-scheme-box hidden no-print" style="margin-top: 2rem;">
-                  <h4>🔑 Official Teacher Marking Scheme & Answer Key</h4>
+                  <h4>Official Teacher Marking Scheme & Answer Key</h4>
                   <ul style="margin-top: 0.5rem; line-height: 1.6;">
                     ${keyItems.map(k => `<li><strong>Q${window.EDUAI_AI.escapeHtml(String(k.num))}:</strong> ${window.EDUAI_AI.escapeHtml(k.answer)}</li>`).join("")}
                   </ul>
@@ -1349,7 +1348,7 @@
               <input type="text" id="notes-custom" class="form-input" placeholder="e.g. Carbon and its Compounds, Quadratic Equations, Electricity..." />
             </div>
             <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
-              <button id="notes-btn-gen" class="btn-primary">📖 Synthesize Smart Revision Notes</button>
+              <button id="notes-btn-gen"class="btn-primary">Synthesize Smart Revision Notes</button>
             </div>
           </div>
 
@@ -1377,7 +1376,7 @@
                     <h3>${window.EDUAI_AI.escapeHtml(title)} — ${fmt.toUpperCase()} NOTES</h3>
                     <p style="color: #94a3b8; font-size: 0.85rem;">CBSE Class 10 • Structured Pedagogical Digest</p>
                   </div>
-                  <button id="btn-print-notes" class="btn-outline btn-small">🖨️ Print Notes</button>
+                  <button id="btn-print-notes"class="btn-outline btn-small">Print Notes</button>
                 </div>
                 <div class="notes-body ai-rich-body" style="margin-top: 1.5rem; line-height: 1.65;">
                   ${bodyHtml}
@@ -1388,22 +1387,22 @@
           }
 
           const fallbackHtml = fmt === "quick" ? `
-            <h4>📌 Key Chapter Summary:</h4>
+            <h4>Key Chapter Summary:</h4>
             <ul>
               <li><strong>Chemical Equations:</strong> Must be balanced according to the Law of Conservation of Mass.</li>
               <li><strong>Types of Reactions:</strong> Combination, Decomposition (Thermal/Electrolytic/Photolytic), Displacement, Double Displacement, Redox.</li>
               <li><strong>Oxidation & Reduction:</strong> Gain/loss of oxygen or hydrogen.</li>
             </ul>` : fmt === "definitions" ? `
-            <h4>📚 Essential Terminology & Definitions:</h4>
+            <h4>Essential Terminology & Definitions:</h4>
             <div class="def-block"><strong>1. Exothermic Reaction:</strong> Liberates heat energy (e.g., respiration).</div>
             <div class="def-block" style="margin-top:0.6rem;"><strong>2. Precipitation Reaction:</strong> Forms an insoluble solid precipitate via ion exchange.</div>` : fmt === "formulas" ? `
-            <h4>🧮 Important Equations & Formulas:</h4>
+            <h4>Important Equations & Formulas:</h4>
             <div class="def-block"><code>3Fe(s) + 4H₂O(g) → Fe₃O₄(s) + 4H₂(g)</code></div>
             <div class="def-block" style="margin-top:0.5rem;"><code>C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + Energy</code></div>` : `
-            <h4>⚡ Last-Minute Exam High-Yield Points:</h4>
+            <h4>Last-Minute Exam High-Yield Points:</h4>
             <ul>
-              <li>🔥 Never balance equations by altering subscripts! Only change coefficients.</li>
-              <li>⭐ Heating lead nitrate releases brown NO₂ fumes and yellow PbO residue.</li>
+              <li>Never balance equations by altering subscripts! Only change coefficients.</li>
+              <li>Heating lead nitrate releases brown NO₂ fumes and yellow PbO residue.</li>
             </ul>`;
 
           window.EDUAI_AI.runTool({
@@ -1439,14 +1438,14 @@
           <div class="tool-form-card" style="text-align: center;">
             <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
               <input type="text" id="fc-ai-topic" class="form-input" style="flex:1; min-width:200px;" placeholder="Enter any topic to generate 5 AI flashcards (e.g. Ohm's Law, Acids & Bases)..." />
-              <button id="fc-btn-ai-gen" class="btn-primary btn-small">✨ Generate AI Deck</button>
+              <button id="fc-btn-ai-gen"class="btn-primary btn-small">Generate AI Deck</button>
             </div>
             <div id="fc-ai-status" style="margin-bottom: 0.8rem;"></div>
 
             <div class="flashcard-status-row">
-              <span class="status-pill status-red">🔴 Need Revision: <span id="fc-count-need">${state.flashcardProgress.revision}</span></span>
-              <span class="status-pill status-yellow">🟡 Learning: <span id="fc-count-learn">${state.flashcardProgress.learning}</span></span>
-              <span class="status-pill status-green">🟢 Mastered: <span id="fc-count-mast">${state.flashcardProgress.mastered}</span></span>
+              <span class="status-pill status-red">Need Revision: <span id="fc-count-need">${state.flashcardProgress.revision}</span></span>
+              <span class="status-pill status-yellow">Learning: <span id="fc-count-learn">${state.flashcardProgress.learning}</span></span>
+              <span class="status-pill status-green">Mastered: <span id="fc-count-mast">${state.flashcardProgress.mastered}</span></span>
             </div>
 
             <!-- 3D Active Recall Card -->
@@ -1464,10 +1463,10 @@
             </div>
 
             <div class="fc-controls" style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
-              <button id="fc-btn-flip" class="btn-primary">🔄 Flip / Reveal Answer</button>
-              <button id="fc-btn-need" class="btn-outline">🔴 Need Revision</button>
-              <button id="fc-btn-learn" class="btn-outline">🟡 Learning</button>
-              <button id="fc-btn-mast" class="btn-outline">🟢 Mastered</button>
+              <button id="fc-btn-flip"class="btn-primary">Flip / Reveal Answer</button>
+              <button id="fc-btn-need"class="btn-outline">Need Revision</button>
+              <button id="fc-btn-learn"class="btn-outline">Learning</button>
+              <button id="fc-btn-mast"class="btn-outline">Mastered</button>
               <button id="fc-btn-next" class="btn-primary btn-small">Next Card →</button>
             </div>
           </div>
@@ -1507,7 +1506,7 @@
                   newCards.forEach(c => cards.push({ q: c.q, a: c.a, cat: "learning" }));
                   curIdx = 0;
                   updateCard();
-                  fcAiStatus.innerHTML = `<div class="reattempt-success">✨ Loaded ${newCards.length} Live AI flashcards for "${window.EDUAI_AI.escapeHtml(topic)}"!</div>`;
+                  fcAiStatus.innerHTML = `<div class="reattempt-success">Loaded ${newCards.length} Live AI flashcards for "${window.EDUAI_AI.escapeHtml(topic)}"!</div>`;
                 }
               },
               onFallback: () => {
@@ -1577,7 +1576,7 @@
                 <label>Keyword Search (or ask AI for any formula):</label>
                 <div style="display: flex; gap: 0.4rem;">
                   <input type="text" id="form-search" class="form-input" placeholder="e.g. lens, mirror, ohm, quadratic, magnification..." />
-                  <button id="form-btn-ai" class="btn-primary btn-small" title="Lookup any formula with Live AI">✨ Ask AI</button>
+                  <button id="form-btn-ai"class="btn-primary btn-small"title="Lookup any formula with Live AI">Ask AI</button>
                 </div>
               </div>
             </div>
@@ -1638,7 +1637,7 @@
             list.innerHTML = `
               <div class="empty-state-box">
                 <p>No local formula card matched "<strong>${window.EDUAI_AI.escapeHtml(q)}</strong>".</p>
-                <button id="btn-empty-ai-formula" class="btn-primary btn-small" style="margin-top:0.6rem;">✨ Ask Live AI for "${window.EDUAI_AI.escapeHtml(q)}"</button>
+                <button id="btn-empty-ai-formula"class="btn-primary btn-small"style="margin-top:0.6rem;">Ask Live AI for "${window.EDUAI_AI.escapeHtml(q)}"</button>
               </div>`;
             list.querySelector("#btn-empty-ai-formula").addEventListener("click", () => askAiFormula(q));
             return;
@@ -1705,7 +1704,7 @@
               <label>Optional: Paste a mistake or topic you often lose marks on:</label>
               <input type="text" id="detector-notes" class="form-input" placeholder="e.g. I keep getting signs wrong in concave mirror numericals and forget units..." />
             </div>
-            <button id="btn-run-detector" class="btn-primary">🎯 Analyze My Learning Profile</button>
+            <button id="btn-run-detector"class="btn-primary">Analyze My Learning Profile</button>
           </div>
 
           <div id="detector-results" class="tool-results-area"></div>
@@ -1722,14 +1721,14 @@
             res.innerHTML = `
               <div class="weakness-report-card">
                 <div class="weakness-header">
-                  <h3>🎯 Identified Learning Gaps & Prescription</h3>
+                  <h3>Identified Learning Gaps & Prescription</h3>
                   <span class="tag-meta">Based on recent quizzes & practice</span>
                 </div>
 
                 <div class="gaps-list" style="margin: 1.5rem 0;">
                   <div class="gap-card gap-concept">
                     <div class="gap-card-head">
-                      <strong>🔴 Conceptual Misunderstanding: Lens Sign Convention</strong>
+                      <strong>Conceptual Misunderstanding: Lens Sign Convention</strong>
                       <span class="badge-incorrect">High Priority</span>
                     </div>
                     <p style="margin: 0.4rem 0; font-size: 0.92rem;">
@@ -1742,7 +1741,7 @@
 
                   <div class="gap-card gap-careless" style="margin-top: 1rem;">
                     <div class="gap-card-head">
-                      <strong>🟡 Careless Error: Power of Lens Unit Conversion</strong>
+                      <strong>Careless Error: Power of Lens Unit Conversion</strong>
                       <span class="badge-correct">Medium Priority</span>
                     </div>
                     <p style="margin: 0.4rem 0; font-size: 0.92rem;">
@@ -1755,7 +1754,7 @@
                 </div>
 
                 <div class="strength-box" style="margin-top: 1.5rem;">
-                  <h4>🟢 Confirmed Strong Mastery Topics:</h4>
+                  <h4>Confirmed Strong Mastery Topics:</h4>
                   <p style="font-size: 0.9rem; color: #cbd5e1; margin-top: 0.3rem;">
                     ${state.quizStats.strong.join(" • ")}
                   </p>
@@ -1775,7 +1774,7 @@
               res.innerHTML = `
                 <div class="weakness-report-card">
                   <div class="weakness-header">
-                    <h3>🎯 Personalized Learning Diagnosis</h3>
+                    <h3>Personalized Learning Diagnosis</h3>
                     ${window.EDUAI_AI.modeBadgeHtml(true, aiRes.provider, aiRes.model)}
                   </div>
                   <div class="ai-rich-body" style="margin-top: 1rem;">${window.EDUAI_AI.markdownToHtml(aiRes.text)}</div>
@@ -1829,8 +1828,8 @@
             </div>
 
             <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button id="plan-btn-gen" class="btn-primary">📅 Generate Realistic 7-Day Timetable</button>
-              <button id="plan-btn-ai" class="btn-outline">✨ Generate AI Custom Schedule</button>
+              <button id="plan-btn-gen"class="btn-primary">Generate Realistic 7-Day Timetable</button>
+              <button id="plan-btn-ai"class="btn-outline">Generate AI Custom Schedule</button>
             </div>
           </div>
 
@@ -1865,7 +1864,7 @@
                       <div style="margin-bottom:0.4rem;">${window.EDUAI_AI.modeBadgeHtml(true, aiRes.provider, aiRes.model)}</div>
                       <h3>AI 7-Day Study Plan: ${window.EDUAI_AI.escapeHtml(targetTopic)}</h3>
                     </div>
-                    <button id="btn-print-plan-ai" class="btn-outline btn-small">🖨️ Print</button>
+                    <button id="btn-print-plan-ai"class="btn-outline btn-small">Print</button>
                   </div>
                   <div class="ai-rich-body" style="margin-top:1rem;">${window.EDUAI_AI.markdownToHtml(aiRes.text)}</div>
                 </div>`;
@@ -1901,7 +1900,7 @@
                     <h3>7-Day Revision Blueprint: ${ch.name}</h3>
                     <p style="color: #cbd5e1; font-size: 0.85rem;">Paced according to your available ${hours} hour(s)/day with break periods and catch-up redistribution.</p>
                   </div>
-                  <button id="btn-print-plan" class="btn-outline btn-small">🖨️ Print Timetable</button>
+                  <button id="btn-print-plan"class="btn-outline btn-small">Print Timetable</button>
                 </div>
 
                 <div class="days-grid" style="margin-top: 1.5rem;">
@@ -1953,11 +1952,11 @@
             <div class="doubt-orb-panel">
               <div class="doubt-orb-stage" id="doubt-voice-orb" title="Click or start Voice Orb to speak your doubt"></div>
               <div class="doubt-orb-meta">
-                <span class="tag-verified" id="doubt-orb-status">🔊 Voice Orb Ready</span>
+                <span class="tag-verified"id="doubt-orb-status">Voice Orb Ready</span>
                 <p style="font-size: 0.8rem; color: #cbd5e1; margin: 0.35rem 0 0.65rem;">
                   Speak a Science/Math numerical or upload an image — the WebGL orb reacts live to your voice.
                 </p>
-                <button type="button" id="doubt-orb-toggle" class="btn-outline btn-small">🎙️ Activate Voice Orb</button>
+                <button type="button"id="doubt-orb-toggle"class="btn-outline btn-small">Activate Voice Orb</button>
               </div>
             </div>
 
@@ -1996,7 +1995,7 @@
           orbCtrl = window.EDUAI_FX.mountVoiceOrb(orbMount, {
             onVoiceDetected(detected) {
               if (!orbActive) return;
-              orbStatus.textContent = detected ? "⚡ Voice Detected — Listening" : "🎙️ Listening — Speak now";
+              orbStatus.textContent = detected ? "Voice Detected — Listening" : "Listening — Speak now";
               orbStatus.style.color = detected ? "#fde68a" : "var(--mat-grid)";
             }
           });
@@ -2009,16 +2008,16 @@
             try { speechRec.stop(); } catch (e) {}
             speechRec = null;
           }
-          orbToggle.textContent = "🎙️ Activate Voice Orb";
-          orbStatus.textContent = "🔊 Voice Orb Ready";
+          orbToggle.textContent = "Activate Voice Orb";
+          orbStatus.textContent = "Voice Orb Ready";
           orbStatus.style.color = "";
           if (pbCtrl) pbCtrl.setListening(false);
         }
 
         async function startOrbAndSpeech(onTranscript) {
           orbActive = true;
-          orbToggle.textContent = "⏹️ Stop Voice Orb";
-          orbStatus.textContent = "🎙️ Starting Microphone...";
+          orbToggle.textContent = "Stop Voice Orb";
+          orbStatus.textContent = "Starting Microphone...";
           if (orbCtrl) await orbCtrl.startVoice();
           if ("SpeechRecognition" in window || "webkitSpeechRecognition" in window) {
             const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2114,7 +2113,7 @@
                     </ol>
                   </div>
                   <div class="sol-step final-answer-box" style="margin-top: 1.2rem;">
-                    <h4>🎯 Final Answer:</h4>
+                    <h4>Final Answer:</h4>
                     <p>Image formed <strong>60 cm in front of the mirror</strong> (Real and Inverted).</p>
                   </div>
                 </div>
@@ -2185,12 +2184,12 @@
               <div class="voice-ball-shell">
                 <div id="voice-agent-ball" class="voice-ball-stage" title="Click or hover over the CrystalizedBall Voice Agent"></div>
                 <select id="voice-ball-preset" class="form-input" style="max-width:170px; font-size:0.78rem; padding:0.3rem 0.6rem;">
-                  <option value="aurora" selected>✨ Aurora Core</option>
-                  <option value="plasma">💜 Plasma Core</option>
-                  <option value="abyss">💙 Abyss Core</option>
-                  <option value="ember">🧡 Ember Core</option>
-                  <option value="frost">❄️ Frost Core</option>
-                  <option value="solar">☀️ Solar Core</option>
+                  <option value="aurora"selected>Aurora Core</option>
+                  <option value="plasma">Plasma Core</option>
+                  <option value="abyss">Abyss Core</option>
+                  <option value="ember">Ember Core</option>
+                  <option value="frost">Frost Core</option>
+                  <option value="solar">Solar Core</option>
                 </select>
               </div>
               <p id="voice-status-text" style="margin-top:0.65rem;">Voice Agent Ready. Speak or type your question below.</p>
@@ -2205,16 +2204,16 @@
             </div>
 
             <div style="margin: 1.2rem 0; display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
-              <button id="btn-start-speech" class="btn-primary">🎙️ Start Speaking</button>
-              <button id="btn-stop-speech" class="btn-outline">⏹️ Stop &amp; Solve</button>
-              <button id="btn-voice-demo" class="btn-outline">⚡ Simulate Voice Query</button>
+              <button id="btn-start-speech"class="btn-primary">Start Speaking</button>
+              <button id="btn-stop-speech"class="btn-outline">Stop &amp; Solve</button>
+              <button id="btn-voice-demo"class="btn-outline">Simulate Voice Query</button>
             </div>
 
             <div class="form-group" style="text-align: left; max-width: 600px; margin: auto;">
               <label>Transcribed / Typed Question (Press Enter to Solve &amp; Speak):</label>
               <div style="display:flex; gap:0.5rem;">
                 <input type="text" id="voice-transcript" class="form-input" placeholder="Speak into mic or type any question here..." />
-                <button id="btn-voice-solve" class="btn-primary btn-small">🔊 Solve</button>
+                <button id="btn-voice-solve"class="btn-primary btn-small">Solve</button>
               </div>
             </div>
           </div>
@@ -2322,11 +2321,11 @@
                 <div class="voice-res-header">
                   <div>
                     ${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}
-                    <h3 style="margin-top:0.35rem;">🔊 Spoken Explanation</h3>
+                    <h3 style="margin-top:0.35rem;">Spoken Explanation</h3>
                   </div>
                   <div style="display:flex; gap:0.4rem;">
-                    <button id="btn-replay-audio" class="btn-small btn-primary">▶️ Replay</button>
-                    <button id="btn-stop-audio" class="btn-small btn-outline">⏹️ Mute</button>
+                    <button id="btn-replay-audio"class="btn-small btn-primary">Replay</button>
+                    <button id="btn-stop-audio"class="btn-small btn-outline">Mute</button>
                   </div>
                 </div>
                 <p style="font-size: 1.08rem; line-height: 1.6; margin: 1rem 0;">${window.EDUAI_AI.escapeHtml(spokenText)}</p>
@@ -2397,7 +2396,7 @@
               <label>Optional Question / Instruction about Image:</label>
               <input type="text" id="img-prompt-note" class="form-input" placeholder="e.g. Solve Question 3 from this photo, or label this diagram..." />
             </div>
-            <button id="btn-analyze-img" class="btn-primary" style="margin-top: 0.8rem;">📷 Scan & Solve Image / Diagram</button>
+            <button id="btn-analyze-img"class="btn-primary"style="margin-top: 0.8rem;">Scan & Solve Image / Diagram</button>
           </div>
 
           <div id="img-output-area" class="tool-results-area"></div>
@@ -2463,7 +2462,7 @@
           if (activeType === "lens") {
             out.innerHTML = `
               <div class="img-sol-card">
-                <div class="img-preview-box"><div class="diagram-symbol">🔍 [Convex Lens Ray Diagram: Object at 2F₁]</div></div>
+                <div class="img-preview-box"><div class="diagram-symbol">[Convex Lens Ray Diagram: Object at 2F₁]</div></div>
                 <h3>Optical Diagram Interpretation & Resolution</h3>
                 <div class="diag-details" style="margin-top: 1rem; line-height: 1.6;">
                   <p><strong>1. Detected Features:</strong> Convex lens with object at <code>u = -2F</code>.</p>
@@ -2473,7 +2472,7 @@
           } else if (activeType === "tube") {
             out.innerHTML = `
               <div class="img-sol-card">
-                <div class="diagram-symbol">🧪 [Chemical Apparatus: Dry Boiling Tube FeSO₄ Heating]</div>
+                <div class="diagram-symbol">[Chemical Apparatus: Dry Boiling Tube FeSO₄ Heating]</div>
                 <h3>Thermal Decomposition Diagram Analysis</h3>
                 <p style="margin-top: 0.8rem; line-height: 1.6;">
                   <strong>Reaction:</strong> <code>2FeSO₄(s) --[Heat]--> Fe₂O₃(s) + SO₂(g) + SO₃(g)</code>.<br/>
@@ -2483,7 +2482,7 @@
           } else {
             out.innerHTML = `
               <div class="img-sol-card">
-                <div class="diagram-symbol">❤️ [Anatomical Diagram: 4-Chambered Human Heart]</div>
+                <div class="diagram-symbol">[Anatomical Diagram: 4-Chambered Human Heart]</div>
                 <h3>Heart Flow Diagram Breakdown</h3>
                 <p style="margin-top: 0.8rem; line-height: 1.6;">
                   <strong>Oxygenated:</strong> Lungs → Pulmonary Vein → Left Atrium → Left Ventricle → Aorta.<br/>
@@ -2511,14 +2510,14 @@
                 out.innerHTML = `
                   <div class="img-sol-card">
                     <div style="margin-bottom:0.6rem;">${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}</div>
-                    <h3>📷 Vision AI Solution (${window.EDUAI_AI.escapeHtml(uploadedImage.name)})</h3>
+                    <h3>Vision AI Solution (${window.EDUAI_AI.escapeHtml(uploadedImage.name)})</h3>
                     <div class="ai-rich-body" style="margin-top:0.8rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div>
                   </div>`;
               },
               onFallback: () => {
                 out.innerHTML = `
                   <div class="img-sol-card">
-                    <h4>📷 Uploaded Photo Ready: ${window.EDUAI_AI.escapeHtml(uploadedImage.name)}</h4>
+                    <h4>Uploaded Photo Ready: ${window.EDUAI_AI.escapeHtml(uploadedImage.name)}</h4>
                     <p style="margin-top:0.5rem;">Connect a <strong>Groq API</strong> key (<code>qwen/qwen3.8-27b</code> Vision) to scan and solve your uploaded photo using live Vision AI.</p>
                   </div>`;
               }
@@ -2569,7 +2568,7 @@
                 <select id="pdf-doc-select" class="form-input">
                   <option value="ch1" selected>NCERT Class 10 — Ch 1: Chemical Reactions</option>
                   <option value="ch10">NCERT Class 10 — Ch 10: Light Reflection & Refraction</option>
-                  <option value="custom">📄 Use Uploaded File / Pasted Notes Below</option>
+                  <option value="custom">Use Uploaded File / Pasted Notes Below</option>
                 </select>
               </div>
               <div class="form-group">
@@ -2642,7 +2641,7 @@
               res.innerHTML = `
                 <div class="pdf-citation-card">
                   <div class="pdf-header">
-                    <span class="tag-meta">📄 ${window.EDUAI_AI.escapeHtml(docObj.title)}</span>
+                    <span class="tag-meta">${window.EDUAI_AI.escapeHtml(docObj.title)}</span>
                     ${window.EDUAI_AI.modeBadgeHtml(true, aiRes.provider, aiRes.model)}
                   </div>
                   <h4>Document Grounded Answer:</h4>
@@ -2653,7 +2652,7 @@
               res.innerHTML = `
                 <div class="pdf-citation-card">
                   <div class="pdf-header">
-                    <span class="tag-meta">📄 ${window.EDUAI_AI.escapeHtml(docObj.title)}</span>
+                    <span class="tag-meta">${window.EDUAI_AI.escapeHtml(docObj.title)}</span>
                     <span class="tag-verified">Direct Citation</span>
                   </div>
                   <h4>Document Grounded Extract:</h4>
@@ -2735,9 +2734,9 @@
               });
             },
             onFallback: () => renderMultiTabs({
-              hinglish: `<h4>💡 ${window.EDUAI_AI.escapeHtml(concept)} (Hinglish):</h4><p>Redox reaction ka matlab hai jisme <strong>Oxidation aur Reduction saath-saath hote hain</strong>. Example: <code>CuO + H₂ → Cu + H₂O</code>.</p>`,
-              hindi: `<h4>💡 उपचयन एवं अपचयन (रेडॉक्स):</h4><p>वह अभिक्रिया जिसमें एक अभिकारक का उपचयन तथा दूसरे का अपचयन एक साथ होता है।</p>`,
-              english: `<h4>💡 ${window.EDUAI_AI.escapeHtml(concept)} (English):</h4><p>A reaction in which oxidation and reduction occur simultaneously (e.g. <code>CuO + H₂ → Cu + H₂O</code>).</p>`,
+              hinglish: `<h4>${window.EDUAI_AI.escapeHtml(concept)} (Hinglish):</h4><p>Redox reaction ka matlab hai jisme <strong>Oxidation aur Reduction saath-saath hote hain</strong>. Example: <code>CuO + H₂ → Cu + H₂O</code>.</p>`,
+              hindi: `<h4>उपचयन एवं अपचयन (रेडॉक्स):</h4><p>वह अभिक्रिया जिसमें एक अभिकारक का उपचयन तथा दूसरे का अपचयन एक साथ होता है।</p>`,
+              english: `<h4>${window.EDUAI_AI.escapeHtml(concept)} (English):</h4><p>A reaction in which oxidation and reduction occur simultaneously (e.g. <code>CuO + H₂ → Cu + H₂O</code>).</p>`,
               isLive: false
             })
           });
@@ -2778,7 +2777,7 @@
                 <label>Or Build Custom AI Concept Map:</label>
                 <div style="display:flex; gap:0.4rem;">
                   <input type="text" id="cmap-custom" class="form-input" placeholder="e.g. Electricity, Carbon Compounds..." />
-                  <button id="cmap-btn-ai" class="btn-primary btn-small">✨ Build Map</button>
+                  <button id="cmap-btn-ai"class="btn-primary btn-small">Build Map</button>
                 </div>
               </div>
             </div>
@@ -2915,8 +2914,8 @@
                     ${item.exp ? `<span style="font-size:0.86rem; color:#cbd5e1;">${window.EDUAI_AI.escapeHtml(item.exp)}</span>` : ""}
                   </div>
                   <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                    <button class="btn-outline btn-small btn-rev-reveal">👁️ Reveal Answer</button>
-                    <button class="btn-outline btn-small btn-rev-ai" data-q="${window.EDUAI_AI.escapeHtml(item.q)}">✨ AI Hint &amp; Steps</button>
+                    <button class="btn-outline btn-small btn-rev-reveal">Reveal Answer</button>
+                    <button class="btn-outline btn-small btn-rev-ai"data-q="${window.EDUAI_AI.escapeHtml(item.q)}">AI Hint &amp; Steps</button>
                     <button class="btn-primary btn-small btn-reattempt" data-src="${item.source}" data-id="${item.id}">✓ Mark Mastered</button>
                   </div>
                   <div class="rev-ai-box" style="margin-top:0.6rem;"></div>
@@ -2954,7 +2953,7 @@
               const ans = card.querySelector(".rev-ans");
               if (ans) {
                 ans.classList.toggle("hidden");
-                btn.textContent = ans.classList.contains("hidden") ? "👁️ Reveal Answer" : "Hide Answer";
+                btn.textContent = ans.classList.contains("hidden") ? "Reveal Answer" : "Hide Answer";
               }
             });
           });
@@ -3012,7 +3011,7 @@
                 <label>Or Enter Custom Learning Goal (Live AI):</label>
                 <div style="display:flex; gap:0.4rem;">
                   <input type="text" id="path-custom" class="form-input" placeholder="e.g. Master Electricity Numericals in 4 Steps..." />
-                  <button id="path-btn-ai" class="btn-primary btn-small">✨ Generate</button>
+                  <button id="path-btn-ai"class="btn-primary btn-small">Generate</button>
                 </div>
               </div>
             </div>
@@ -3033,7 +3032,7 @@
                 const num = idx + 1;
                 const status = num < unlockedUpTo ? "done" : num === unlockedUpTo ? "current" : "locked";
                 const cls = status === "done" ? "step-done" : status === "current" ? "step-current" : "step-locked";
-                const icon = status === "done" ? "✓" : status === "current" ? "⚡" : "🔒";
+                const icon = status === "done" ? "✓" : status === "current" ? "▸" : "•";
                 return `
                   <div class="milestone-step ${cls}" style="margin-top: ${idx === 0 ? '0' : '1rem'};">
                     <div class="ms-circle">${icon}</div>
@@ -3123,7 +3122,7 @@
                 </select>
               </div>
             </div>
-            <button id="btn-gen-lp" class="btn-primary" style="margin-top: 1rem;">📋 Generate Pedagogical Lesson Plan</button>
+            <button id="btn-gen-lp"class="btn-primary"style="margin-top: 1rem;">Generate Pedagogical Lesson Plan</button>
           </div>
 
           <div id="lp-output" class="tool-results-area"></div>
@@ -3150,16 +3149,16 @@
                     <h3>${window.EDUAI_AI.escapeHtml(lp.title)}</h3>
                     <p style="color: #94a3b8; font-size: 0.85rem;">Duration: ${window.EDUAI_AI.escapeHtml(String(lp.duration))} • Grade: Class ${cls}</p>
                   </div>
-                  <button id="btn-print-lp" class="btn-outline btn-small">🖨️ Print Lesson Plan</button>
+                  <button id="btn-print-lp"class="btn-outline btn-small">Print Lesson Plan</button>
                 </div>
 
                 <div class="lp-objectives" style="margin: 1rem 0;">
-                  <h4>🎯 Key Learning Objectives:</h4>
+                  <h4>Key Learning Objectives:</h4>
                   <ul>${(lp.objectives || []).map(o => `<li>${window.EDUAI_AI.escapeHtml(o)}</li>`).join("")}</ul>
                 </div>
 
                 <div class="lp-sequence" style="margin-top: 1rem;">
-                  <h4>⏱️ Classroom Delivery Sequence:</h4>
+                  <h4>Classroom Delivery Sequence:</h4>
                   <table class="symbols-table">
                     <thead><tr><th>Time</th><th>Phase</th><th>Teacher & Student Activity</th></tr></thead>
                     <tbody>
@@ -3220,7 +3219,7 @@
                 </select>
               </div>
             </div>
-            <button id="btn-gen-ws" class="btn-primary" style="margin-top: 1rem;">✍️ Generate Classroom Worksheet</button>
+            <button id="btn-gen-ws"class="btn-primary"style="margin-top: 1rem;">Generate Classroom Worksheet</button>
           </div>
 
           <div id="ws-output" class="tool-results-area"></div>
@@ -3242,7 +3241,7 @@
               <div class="worksheet-card printable-paper">
                 <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom: 1rem;">
                   ${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}
-                  <button id="btn-print-ws" class="btn-primary btn-small">🖨️ Print Student Worksheet</button>
+                  <button id="btn-print-ws"class="btn-primary btn-small">Print Student Worksheet</button>
                 </div>
 
                 <div class="paper-header">
@@ -3313,8 +3312,8 @@
             <div style="margin-top:0.9rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
               <span id="qb-basket-count" style="font-size:0.9rem; color:var(--sun-gold); font-weight:700;">Test Basket: ${state.customQuestionBank.length} question(s)</span>
               <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                <button id="qb-btn-ai" class="btn-outline btn-small">✨ Generate Fresh AI Questions</button>
-                <button id="qb-btn-print" class="btn-primary btn-small">🖨️ Print Test Basket</button>
+                <button id="qb-btn-ai"class="btn-outline btn-small">Generate Fresh AI Questions</button>
+                <button id="qb-btn-print"class="btn-primary btn-small">Print Test Basket</button>
                 <button id="qb-btn-clear" class="btn-outline btn-small">Clear Basket</button>
               </div>
             </div>
@@ -3414,7 +3413,7 @@
           resultsEl.innerHTML = `
             <div class="printable-paper">
               <div class="no-print" style="margin-bottom:1rem; display:flex; gap:0.5rem; justify-content:flex-end;">
-                <button id="qb-do-print" class="btn-primary btn-small">🖨️ Print Now</button>
+                <button id="qb-do-print"class="btn-primary btn-small">Print Now</button>
                 <button id="qb-back-list" class="btn-outline btn-small">← Back to Repository</button>
               </div>
               <div class="paper-header">
@@ -3450,7 +3449,7 @@
             <p style="color: #cbd5e1; margin-bottom:0.8rem;">
               Aggregates real student doubts logged on this device (${realDoubts.length} live session doubt(s)) alongside school exhibition clusters to recommend reteaching priorities.
             </p>
-            <button id="btn-ai-cluster-doubts" class="btn-primary">✨ Analyze &amp; Cluster Class Doubts with AI</button>
+            <button id="btn-ai-cluster-doubts"class="btn-primary">Analyze &amp; Cluster Class Doubts with AI</button>
           </div>
 
           <div id="cluster-ai-out" class="tool-results-area" style="margin-top: 1rem;"></div>
@@ -3490,7 +3489,7 @@
               out.innerHTML = `
                 <div class="cluster-card" style="margin-bottom:1rem;">
                   <div style="margin-bottom:0.5rem;">${window.EDUAI_AI.modeBadgeHtml(true, res.provider, res.model)}</div>
-                  <h4>🤖 Live AI Doubt Cluster Analysis</h4>
+                  <h4>Live AI Doubt Cluster Analysis</h4>
                   <div class="ai-rich-body" style="margin-top:0.6rem;">${window.EDUAI_AI.markdownToHtml(res.text)}</div>
                 </div>`;
             },
@@ -3521,7 +3520,7 @@
                 <input type="text" id="tm-custom" class="form-input" placeholder="e.g. Osmosis, Electromagnetic Induction..." />
               </div>
             </div>
-            <button id="btn-gen-tm" class="btn-primary" style="margin-top: 0.8rem;">🎨 Generate Teaching Analogies</button>
+            <button id="btn-gen-tm"class="btn-primary"style="margin-top: 0.8rem;">Generate Teaching Analogies</button>
           </div>
 
           <div id="tm-output" class="tool-results-area" style="margin-top: 1.5rem;"></div>
@@ -3581,7 +3580,7 @@
               <label>Topic / Chapter for Bloom's Taxonomy Assessment:</label>
               <input type="text" id="assess-topic" class="form-input" value="Class 10 Science (Chemical Reactions, Light, Life Processes)" />
             </div>
-            <button id="btn-gen-assess" class="btn-primary" style="margin-top:0.8rem;">📐 Generate Diagnostic Assessment</button>
+            <button id="btn-gen-assess"class="btn-primary"style="margin-top:0.8rem;">Generate Diagnostic Assessment</button>
           </div>
           <div id="assess-output" class="tool-results-area" style="margin-top: 1.5rem;"></div>
         `;
@@ -3639,7 +3638,7 @@
               <label>Enter Question & Marks for Official Step-Wise Rubric:</label>
               <input type="text" id="rubric-q" class="form-input" value="An object 4 cm high is placed 25 cm in front of a concave mirror of focal length 15 cm. Find image distance and nature. (3 Marks)" />
             </div>
-            <button id="btn-gen-rubric" class="btn-primary" style="margin-top:0.8rem;">⚖️ Generate Grading Rubric</button>
+            <button id="btn-gen-rubric"class="btn-primary"style="margin-top:0.8rem;">Generate Grading Rubric</button>
           </div>
           <div id="rubric-output" class="tool-results-area" style="margin-top: 1.5rem;"></div>
         `;
@@ -3706,7 +3705,7 @@
                 <input type="text" id="tier-custom" class="form-input" placeholder="e.g. Electric Motor, Covalent Bonding..." />
               </div>
             </div>
-            <button id="btn-gen-tier" class="btn-primary" style="margin-top: 0.8rem;">🪜 Generate 3 Tiered Explanations</button>
+            <button id="btn-gen-tier"class="btn-primary"style="margin-top: 0.8rem;">Generate 3 Tiered Explanations</button>
           </div>
           <div id="tier-output" class="tool-results-area" style="margin-top: 1.5rem;"></div>
         `;
@@ -3723,15 +3722,15 @@
               <div class="tier-card">
                 <div style="margin-bottom:0.8rem;">${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}</div>
                 <div class="tier-level tier-l1">
-                  <h4>🌱 Level 1: Basic (5th-Grade Simple)</h4>
+                  <h4>Level 1: Basic (5th-Grade Simple)</h4>
                   <p>${window.EDUAI_AI.escapeHtml(d.basic)}</p>
                 </div>
                 <div class="tier-level tier-l2" style="margin-top: 1rem;">
-                  <h4>📘 Level 2: Intermediate (NCERT Class 10 Standard)</h4>
+                  <h4>Level 2: Intermediate (NCERT Class 10 Standard)</h4>
                   <p>${window.EDUAI_AI.escapeHtml(d.intermediate)}</p>
                 </div>
                 <div class="tier-level tier-l3" style="margin-top: 1rem;">
-                  <h4>🚀 Level 3: Advanced (Olympiad / Mechanistic Depth)</h4>
+                  <h4>Level 3: Advanced (Olympiad / Mechanistic Depth)</h4>
                   <p>${window.EDUAI_AI.escapeHtml(d.advanced)}</p>
                 </div>
               </div>`;
@@ -3822,14 +3821,14 @@
           res.innerHTML = `
             <div class="dispatch-card">
               <div class="dispatch-head">
-                <span class="tag-meta">🤖 Central AI Dispatcher</span>
+                <span class="tag-meta">Central AI Dispatcher</span>
                 ${window.EDUAI_AI.modeBadgeHtml(isLive, provider, model)}
               </div>
               <p style="margin: 0.8rem 0; font-size: 1.05rem;"><strong>Recommended Tool:</strong> ${targetModule.icon} ${targetModule.name} (#${targetModule.id})</p>
               <p style="color: #cbd5e1; line-height: 1.5;">${window.EDUAI_AI.escapeHtml(rationale)}</p>
               ${directAnswer ? `<div class="ai-rich-body" style="margin-top:0.9rem; padding:0.9rem; background:rgba(0,0,0,0.22); border-radius:10px;">${window.EDUAI_AI.markdownToHtml(directAnswer)}</div>` : ''}
               <button id="btn-launch-dispatched" class="btn-primary" style="margin-top: 1rem;">
-                🚀 Open ${targetModule.name} Now →
+                Open ${targetModule.name} Now →
               </button>
             </div>
           `;
@@ -3895,25 +3894,25 @@
 
           <div class="demo-grid" style="margin-top: 1.5rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
             <div class="demo-box-card">
-              <h4>🎯 Student Demo: 10-Year PYQ Search</h4>
+              <h4>Student Demo: 10-Year PYQ Search</h4>
               <p style="font-size: 0.88rem; color: #94a3b8; margin: 0.5rem 0;">Tests authentic CBSE board questions on Balancing Equations with verified answer keys.</p>
               <button class="btn-primary btn-small btn-launch-demo" data-target="1">Launch Demo #1</button>
             </div>
 
             <div class="demo-box-card">
-              <h4>📊 Student Demo: Pareto 80/20 Revision</h4>
+              <h4>Student Demo: Pareto 80/20 Revision</h4>
               <p style="font-size: 0.88rem; color: #94a3b8; margin: 0.5rem 0;">Examines Class 10 Light chapter historical appearance frequency and optimal study order.</p>
               <button class="btn-primary btn-small btn-launch-demo" data-target="2">Launch Demo #2</button>
             </div>
 
             <div class="demo-box-card">
-              <h4>👩‍🏫 Teacher Demo: 45-Min Lesson Plan</h4>
+              <h4>Teacher Demo: 45-Min Lesson Plan</h4>
               <p style="font-size: 0.88rem; color: #94a3b8; margin: 0.5rem 0;">Generates a ready-to-teach classroom plan with demonstrations, formative checks, and homework.</p>
               <button class="btn-primary btn-small btn-launch-demo" data-target="20">Launch Demo #3</button>
             </div>
 
             <div class="demo-box-card">
-              <h4>✍️ Teacher Demo: Classroom Worksheet</h4>
+              <h4>Teacher Demo: Classroom Worksheet</h4>
               <p style="font-size: 0.88rem; color: #94a3b8; margin: 0.5rem 0;">Generates a student printable test sheet alongside a teacher scoring key.</p>
               <button class="btn-primary btn-small btn-launch-demo" data-target="21">Launch Demo #4</button>
             </div>
@@ -3998,22 +3997,22 @@
 
             <div class="dashboard-sections-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.2rem;">
               <div class="dash-col">
-                <h4>🟢 Confirmed Strong Concepts:</h4>
+                <h4>Confirmed Strong Concepts:</h4>
                 <ul class="dash-list">
                   ${state.quizStats.strong.map(s => `<li>✓ ${s}</li>`).join("")}
                 </ul>
               </div>
 
               <div class="dash-col">
-                <h4>🔴 Topics Requiring Focused Practice:</h4>
+                <h4>Topics Requiring Focused Practice:</h4>
                 <ul class="dash-list">
-                  ${state.quizStats.weak.map(w => `<li>⚠️ ${w}</li>`).join("")}
+                  ${state.quizStats.weak.map(w =>`<li>${w}</li>`).join("")}
                 </ul>
               </div>
             </div>
 
             <div style="margin-top: 1.4rem;">
-              <button id="btn-dash-ai-coach" class="btn-primary">✨ Get AI Study Coach Summary</button>
+              <button id="btn-dash-ai-coach"class="btn-primary">Get AI Study Coach Summary</button>
               <div id="dash-ai-coach-out" style="margin-top: 1rem;"></div>
             </div>
 

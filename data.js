@@ -1218,45 +1218,45 @@ const TEACHER_TOOLKIT = {
 
 const MODULE_DIRECTORY = [
   // SECTION A: STUDENT FEATURES (1-12)
-  { id: 1, section: "A", name: "PYQ Finder", icon: "🔍", badge: "Student", desc: "Previous year examination questions with verified marks & papers", demoKey: "pyq" },
-  { id: 2, section: "A", name: "80/20 Study Optimizer", icon: "📊", badge: "Pareto", desc: "Intelligent revision prioritization based on 10-year exam patterns", demoKey: "pareto" },
-  { id: 3, section: "A", name: "AI Personal Tutor", icon: "🧑‍🏫", badge: "Tutor", desc: "Interactive multi-mode Socratic learning assistant (5 modes)", demoKey: "tutor" },
-  { id: 4, section: "A", name: "Smart Quiz", icon: "📝", badge: "Adaptive", desc: "Adaptive testing across MCQs, True/False, Fill in Blanks & Assertion-Reason", demoKey: "quiz" },
-  { id: 5, section: "A", name: "Answer Evaluator", icon: "✅", badge: "Scoring", desc: "Intelligent answer evaluation against official CBSE marking schemes", demoKey: "eval" },
-  { id: 6, section: "A", name: "Question Paper Generator", icon: "📑", badge: "Exam", desc: "Custom printable examination generator with blueprint & answer keys", demoKey: "paper" },
-  { id: 7, section: "A", name: "Smart Notes Generator", icon: "📖", badge: "Notes", desc: "Synthesizes Quick Revision, Formulas, Definitions & Exam Notes", demoKey: "notes" },
-  { id: 8, section: "A", name: "Flashcard Creator", icon: "🗂️", badge: "Active Recall", desc: "Spaced active recall with Need Revision / Learning / Mastered tracking", demoKey: "flashcards" },
-  { id: 9, section: "A", name: "Formula Finder", icon: "🧮", badge: "Formulas", desc: "Subject-wise formulas with symbol meanings, units & worked examples", demoKey: "formula" },
-  { id: 10, section: "A", name: "Weakness Detector", icon: "🎯", badge: "Diagnosis", desc: "Pinpoints conceptual misconceptions vs careless exam errors", demoKey: "weakness" },
-  { id: 11, section: "A", name: "Study Planner", icon: "📅", badge: "Schedule", desc: "Personal revision scheduler with daily targets and catch-up redistribution", demoKey: "planner" },
-  { id: 12, section: "A", name: "Doubt Solver", icon: "💡", badge: "Resolution", desc: "Step-by-step resolution of specific academic questions with pitfall warnings", demoKey: "doubt" },
+  { id: 1, section: "A", name: "PYQ Finder", icon: "", badge: "Student", desc: "Previous year examination questions with verified marks & papers", demoKey: "pyq" },
+  { id: 2, section: "A", name: "80/20 Study Optimizer", icon: "", badge: "Pareto", desc: "Intelligent revision prioritization based on 10-year exam patterns", demoKey: "pareto" },
+  { id: 3, section: "A", name: "AI Personal Tutor", icon: "", badge: "Tutor", desc: "Interactive multi-mode Socratic learning assistant (5 modes)", demoKey: "tutor" },
+  { id: 4, section: "A", name: "Smart Quiz", icon: "", badge: "Adaptive", desc: "Adaptive testing across MCQs, True/False, Fill in Blanks & Assertion-Reason", demoKey: "quiz" },
+  { id: 5, section: "A", name: "Answer Evaluator", icon: "", badge: "Scoring", desc: "Intelligent answer evaluation against official CBSE marking schemes", demoKey: "eval" },
+  { id: 6, section: "A", name: "Question Paper Generator", icon: "", badge: "Exam", desc: "Custom printable examination generator with blueprint & answer keys", demoKey: "paper" },
+  { id: 7, section: "A", name: "Smart Notes Generator", icon: "", badge: "Notes", desc: "Synthesizes Quick Revision, Formulas, Definitions & Exam Notes", demoKey: "notes" },
+  { id: 8, section: "A", name: "Flashcard Creator", icon: "", badge: "Active Recall", desc: "Spaced active recall with Need Revision / Learning / Mastered tracking", demoKey: "flashcards" },
+  { id: 9, section: "A", name: "Formula Finder", icon: "", badge: "Formulas", desc: "Subject-wise formulas with symbol meanings, units & worked examples", demoKey: "formula" },
+  { id: 10, section: "A", name: "Weakness Detector", icon: "", badge: "Diagnosis", desc: "Pinpoints conceptual misconceptions vs careless exam errors", demoKey: "weakness" },
+  { id: 11, section: "A", name: "Study Planner", icon: "", badge: "Schedule", desc: "Personal revision scheduler with daily targets and catch-up redistribution", demoKey: "planner" },
+  { id: 12, section: "A", name: "Doubt Solver", icon: "", badge: "Resolution", desc: "Step-by-step resolution of specific academic questions with pitfall warnings", demoKey: "doubt" },
 
   // SECTION B: ADVANCED STUDENT FEATURES (13-19)
-  { id: 13, section: "B", name: "Voice AI Tutor", icon: "🎙️", badge: "Voice", desc: "Hands-free spoken educational tutor with real-time audio synthesis", demoKey: "voice" },
-  { id: 14, section: "B", name: "Image Question Solver", icon: "📷", badge: "Vision OCR", desc: "Camera/image diagram & question reader with step-by-step breakdown", demoKey: "image" },
-  { id: 15, section: "B", name: "PDF Intelligence", icon: "📄", badge: "Documents", desc: "Upload textbook PDFs for grounded question answering with page citations", demoKey: "pdf" },
-  { id: 16, section: "B", name: "Multilingual Assistant", icon: "🌐", badge: "Languages", desc: "Seamless explanations in English, Pure Hindi, and Natural Hinglish", demoKey: "multilingual" },
-  { id: 17, section: "B", name: "Concept Relationship Map", icon: "🕸️", badge: "Mindmap", desc: "Interactive visual knowledge graph connecting foundational ideas", demoKey: "concept_map" },
-  { id: 18, section: "B", name: "Smart Revision Assistant", icon: "🔄", badge: "Retention", desc: "Automated spaced repetition queue for difficult & bookmarked questions", demoKey: "revision" },
-  { id: 19, section: "B", name: "AI Learning Path", icon: "🗺️", badge: "Milestones", desc: "Prerequisite concept sequence and roadmap for mastering complex chapters", demoKey: "path" },
+  { id: 13, section: "B", name: "Voice AI Tutor", icon: "", badge: "Voice", desc: "Hands-free spoken educational tutor with real-time audio synthesis", demoKey: "voice" },
+  { id: 14, section: "B", name: "Image Question Solver", icon: "", badge: "Vision OCR", desc: "Camera/image diagram & question reader with step-by-step breakdown", demoKey: "image" },
+  { id: 15, section: "B", name: "PDF Intelligence", icon: "", badge: "Documents", desc: "Upload textbook PDFs for grounded question answering with page citations", demoKey: "pdf" },
+  { id: 16, section: "B", name: "Multilingual Assistant", icon: "", badge: "Languages", desc: "Seamless explanations in English, Pure Hindi, and Natural Hinglish", demoKey: "multilingual" },
+  { id: 17, section: "B", name: "Concept Relationship Map", icon: "", badge: "Mindmap", desc: "Interactive visual knowledge graph connecting foundational ideas", demoKey: "concept_map" },
+  { id: 18, section: "B", name: "Smart Revision Assistant", icon: "", badge: "Retention", desc: "Automated spaced repetition queue for difficult & bookmarked questions", demoKey: "revision" },
+  { id: 19, section: "B", name: "AI Learning Path", icon: "", badge: "Milestones", desc: "Prerequisite concept sequence and roadmap for mastering complex chapters", demoKey: "path" },
 
   // SECTION C: TEACHER FEATURES (20-27)
-  { id: 20, section: "C", name: "Lesson Plan Generator", icon: "📋", badge: "Teacher", desc: "Timetable-structured lesson blueprints with hooks, activities & homework", demoKey: "lesson" },
-  { id: 21, section: "C", name: "Worksheet Generator", icon: "✍️", badge: "Printable", desc: "Generates classroom-ready student worksheets with separate teacher keys", demoKey: "worksheet" },
-  { id: 22, section: "C", name: "Question Bank", icon: "🏛️", badge: "Repository", desc: "Searchable test-building repository with bookmarks and custom question sets", demoKey: "qbank" },
-  { id: 23, section: "C", name: "Classroom Doubt Analyser", icon: "👥", badge: "Analytics", desc: "Clusters anonymous student doubts to identify concepts needing reteaching", demoKey: "doubt_analyser" },
-  { id: 24, section: "C", name: "Teaching Material Creator", icon: "🎨", badge: "Pedagogy", desc: "Generates vivid analogies, real-world examples and interactive demos", demoKey: "material" },
-  { id: 25, section: "C", name: "Assessment Generator", icon: "📐", badge: "Evaluation", desc: "Creates Bloom\'s Taxonomy mapped diagnostic and summative assessments", demoKey: "assessment" },
-  { id: 26, section: "C", name: "Answer Scheme Creator", icon: "⚖️", badge: "Rubrics", desc: "Step-wise marking rubrics with keyword allocations and alternative answers", demoKey: "rubric" },
-  { id: 27, section: "C", name: "Concept Explanation Generator", icon: "🪜", badge: "Differentiated", desc: "Generates Basic, Intermediate & Advanced tiered explanations", demoKey: "explanation" },
+  { id: 20, section: "C", name: "Lesson Plan Generator", icon: "", badge: "Teacher", desc: "Timetable-structured lesson blueprints with hooks, activities & homework", demoKey: "lesson" },
+  { id: 21, section: "C", name: "Worksheet Generator", icon: "", badge: "Printable", desc: "Generates classroom-ready student worksheets with separate teacher keys", demoKey: "worksheet" },
+  { id: 22, section: "C", name: "Question Bank", icon: "", badge: "Repository", desc: "Searchable test-building repository with bookmarks and custom question sets", demoKey: "qbank" },
+  { id: 23, section: "C", name: "Classroom Doubt Analyser", icon: "", badge: "Analytics", desc: "Clusters anonymous student doubts to identify concepts needing reteaching", demoKey: "doubt_analyser" },
+  { id: 24, section: "C", name: "Teaching Material Creator", icon: "", badge: "Pedagogy", desc: "Generates vivid analogies, real-world examples and interactive demos", demoKey: "material" },
+  { id: 25, section: "C", name: "Assessment Generator", icon: "", badge: "Evaluation", desc: "Creates Bloom\'s Taxonomy mapped diagnostic and summative assessments", demoKey: "assessment" },
+  { id: 26, section: "C", name: "Answer Scheme Creator", icon: "", badge: "Rubrics", desc: "Step-wise marking rubrics with keyword allocations and alternative answers", demoKey: "rubric" },
+  { id: 27, section: "C", name: "Concept Explanation Generator", icon: "", badge: "Differentiated", desc: "Generates Basic, Intermediate & Advanced tiered explanations", demoKey: "explanation" },
 
   // SECTION D: CENTRAL AI EXPERIENCE (28)
-  { id: 28, section: "D", name: "Central AI Assistant", icon: "🤖", badge: "Central Hub", desc: "Intelligent natural language router directing any prompt to the right tool", demoKey: "central" },
+  { id: 28, section: "D", name: "Central AI Assistant", icon: "", badge: "Central Hub", desc: "Intelligent natural language router directing any prompt to the right tool", demoKey: "central" },
 
   // SECTION E: GLOBAL FUNCTIONALITY (29-31)
-  { id: 29, section: "E", name: "Exhibition Demo Presets", icon: "⚡", badge: "Showcase", desc: "Instant 1-click curated scenarios ready for exhibition visitors", demoKey: "demo_mode" },
-  { id: 30, section: "E", name: "Learning Activity History", icon: "📜", badge: "Log", desc: "Search history, quiz attempts, generated papers with one-click export", demoKey: "history" },
-  { id: 31, section: "E", name: "Progress Dashboard", icon: "📈", badge: "Metrics", desc: "Comprehensive mastery overview, weak spot alerts, and revision backlog", demoKey: "dashboard" }
+  { id: 29, section: "E", name: "Exhibition Demo Presets", icon: "", badge: "Showcase", desc: "Instant 1-click curated scenarios ready for exhibition visitors", demoKey: "demo_mode" },
+  { id: 30, section: "E", name: "Learning Activity History", icon: "", badge: "Log", desc: "Search history, quiz attempts, generated papers with one-click export", demoKey: "history" },
+  { id: 31, section: "E", name: "Progress Dashboard", icon: "", badge: "Metrics", desc: "Comprehensive mastery overview, weak spot alerts, and revision backlog", demoKey: "dashboard" }
 ];
 
 

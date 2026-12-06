@@ -700,11 +700,11 @@
               <span data-bind="modelName"></span> ▾
             </button>
             <button type="button" class="prompt-bar__pill" data-act="effort" title="Adjust Reasoning Effort">
-              ✨ <span data-bind="effortName"></span>
+              <span data-bind="effortName"></span>
             </button>
           </div>
           <div class="prompt-bar__tools">
-            ${onDictate ? `<button type="button" class="prompt-bar__btn" data-act="dictate" title="Voice Input" aria-label="Dictate">🎙️</button>` : ""}
+            ${onDictate ? `<button type="button" class="prompt-bar__btn" data-act="dictate" title="Voice Input" aria-label="Dictate"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></button>` : ""}
             <button type="button" class="prompt-bar__send" data-act="send" disabled aria-label="Send message">
               <svg class="prompt-bar__glyph" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
                 <path d="M12 4.5 L18.5 11 L14.25 11 L14.25 19.5 L9.75 19.5 L9.75 11 L5.5 11 Z"></path>

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Poppins:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=20261206-8">
+  <link rel="stylesheet" href="style.css?v=20261206-9">
 </head>
 <body class="eduai-app">
 
@@ -22,13 +22,6 @@
     <div id="floo-crowd-stage" class="floo-crowd-stage"></div>
   </div>
   <div id="scene-dimmer"></div>
-
-  <!-- FLOATING GLOBAL CONTROLS (Top-Right) -->
-  <div class="hero-top-controls">
-    <button id="btn-ai-key" class="ui-nav-btn ai-key-status-btn" aria-label="Configure Groq API Key" title="Connect Groq API Key">🔑 Groq Key</button>
-    <button id="btn-font" class="ui-nav-btn" aria-label="Change typography style" title="Toggle font: Poppins / Outfit / Inter">Aa</button>
-    <button id="btn-sound" class="ui-nav-btn" aria-label="Toggle sound" title="Sound on/off">🔇</button>
-  </div>
 
   <!-- ═══════════════════════════════════════════════════════════════════
        SCREEN 1: HERO LANDING VIEW (Editorial Frosted Pill + Marquee)
@@ -50,10 +43,18 @@
         <button type="button" class="hero-nav-link" data-hero-mod="30">Analytics</button>
       </nav>
 
-      <button type="button" class="hero-nav-cta" id="hero-nav-cta" data-hero-mod="28">
-        <span>Ask EDUAI</span>
-        <span class="hero-arrow-circle sm" aria-hidden="true">↗</span>
-      </button>
+      <div class="hero-nav-actions">
+        <button type="button" class="hero-settings-btn js-open-settings" title="Settings: AI Key, Typography &amp; Sound" aria-label="Open Settings">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+        <button type="button" class="hero-nav-cta" id="hero-nav-cta" data-hero-mod="28">
+          <span>Ask EDUAI</span>
+          <span class="hero-arrow-circle sm" aria-hidden="true">↗</span>
+        </button>
+      </div>
     </header>
 
     <!-- Main Centered Editorial Hero -->
@@ -86,10 +87,10 @@
 
         <div class="hero-social-proof">
           <div class="hero-avatars" aria-hidden="true">
-            <span class="hero-avatar av-1">👩‍🎓</span>
-            <span class="hero-avatar av-2">👨‍🔬</span>
-            <span class="hero-avatar av-3">👩‍🏫</span>
-            <span class="hero-avatar av-4">🧑‍💻</span>
+            <span class="hero-avatar av-1">S</span>
+            <span class="hero-avatar av-2">A</span>
+            <span class="hero-avatar av-3">K</span>
+            <span class="hero-avatar av-4">R</span>
           </div>
           <div class="hero-rating-col">
             <div class="hero-stars" aria-label="5 out of 5 stars">★★★★★</div>
@@ -109,23 +110,23 @@
 
       <div class="hero-marquee-viewport" aria-label="Featured EDUAI Modules">
         <div class="hero-marquee-track">
-          <button type="button" class="hero-marquee-item" data-marquee-mod="12"><span class="hm-icon hm-cyan">🧠</span> Doubt Solver</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="13"><span class="hm-icon hm-purple">🔮</span> Voice Agent</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="1"><span class="hm-icon hm-blue">🎯</span> CBSE PYQ Finder</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="2"><span class="hm-icon hm-amber">⚡</span> 80/20 Optimizer</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="6"><span class="hm-icon hm-teal">📝</span> Paper Generator</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="20"><span class="hm-icon hm-rose">👩‍🏫</span> Teacher Studio</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="28"><span class="hm-icon hm-indigo">🤖</span> Groq Central AI</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="14"><span class="hm-icon hm-emerald">📸</span> Vision OCR</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="12"><span class="hm-icon hm-cyan">DS</span> Doubt Solver</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="13"><span class="hm-icon hm-purple">VA</span> Voice Agent</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="1"><span class="hm-icon hm-blue">PY</span> CBSE PYQ Finder</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="2"><span class="hm-icon hm-amber">80</span> 80/20 Optimizer</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="6"><span class="hm-icon hm-teal">PG</span> Paper Generator</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="20"><span class="hm-icon hm-rose">TS</span> Teacher Studio</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="28"><span class="hm-icon hm-indigo">AI</span> Groq Central AI</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="14"><span class="hm-icon hm-emerald">OC</span> Vision OCR</button>
           <!-- Duplicate track for seamless endless loop -->
-          <button type="button" class="hero-marquee-item" data-marquee-mod="12" aria-hidden="true"><span class="hm-icon hm-cyan">🧠</span> Doubt Solver</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="13" aria-hidden="true"><span class="hm-icon hm-purple">🔮</span> Voice Agent</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="1" aria-hidden="true"><span class="hm-icon hm-blue">🎯</span> CBSE PYQ Finder</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="2" aria-hidden="true"><span class="hm-icon hm-amber">⚡</span> 80/20 Optimizer</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="6" aria-hidden="true"><span class="hm-icon hm-teal">📝</span> Paper Generator</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="20" aria-hidden="true"><span class="hm-icon hm-rose">👩‍🏫</span> Teacher Studio</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="28" aria-hidden="true"><span class="hm-icon hm-indigo">🤖</span> Groq Central AI</button>
-          <button type="button" class="hero-marquee-item" data-marquee-mod="14" aria-hidden="true"><span class="hm-icon hm-emerald">📸</span> Vision OCR</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="12" aria-hidden="true"><span class="hm-icon hm-cyan">DS</span> Doubt Solver</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="13" aria-hidden="true"><span class="hm-icon hm-purple">VA</span> Voice Agent</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="1" aria-hidden="true"><span class="hm-icon hm-blue">PY</span> CBSE PYQ Finder</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="2" aria-hidden="true"><span class="hm-icon hm-amber">80</span> 80/20 Optimizer</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="6" aria-hidden="true"><span class="hm-icon hm-teal">PG</span> Paper Generator</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="20" aria-hidden="true"><span class="hm-icon hm-rose">TS</span> Teacher Studio</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="28" aria-hidden="true"><span class="hm-icon hm-indigo">AI</span> Groq Central AI</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="14" aria-hidden="true"><span class="hm-icon hm-emerald">OC</span> Vision OCR</button>
         </div>
       </div>
     </div>
@@ -164,17 +165,18 @@
 
       <!-- Section Category Tabs (Glassy Dock) -->
       <nav class="nav-section-tabs gd-dock" id="nav-section-tabs">
-        <button class="nav-sec-btn active" data-section="A">🎓 Student (1–12)</button>
-        <button class="nav-sec-btn" data-section="B">⚡ Advanced AI (13–19)</button>
-        <button class="nav-sec-btn" data-section="C">👩‍🏫 Teacher (20–27)</button>
-        <button class="nav-sec-btn" data-section="D">🤖 Central AI (28)</button>
-        <button class="nav-sec-btn" data-section="E">📊 Progress (29–31)</button>
+        <button class="nav-sec-btn active" data-section="A">Student (1–12)</button>
+        <button class="nav-sec-btn" data-section="B">Advanced AI (13–19)</button>
+        <button class="nav-sec-btn" data-section="C">Teacher (20–27)</button>
+        <button class="nav-sec-btn" data-section="D">Central AI (28)</button>
+        <button class="nav-sec-btn" data-section="E">Progress (29–31)</button>
       </nav>
 
       <!-- Right Utility Actions -->
       <div class="nav-actions">
-        <button id="btn-home-return" class="ui-nav-btn" title="Back to Hero Home">🏠 Home</button>
-        <button id="btn-quick-demo" class="btn-small btn-primary" title="Launch Exhibition Demo">⚡ Demos</button>
+        <button id="btn-home-return" class="ui-nav-btn" title="Back to Hero Home">Home</button>
+        <button id="btn-quick-demo" class="btn-small btn-primary" title="Launch Exhibition Demo">Demos</button>
+        <button id="btn-open-settings" class="ui-nav-btn js-open-settings" title="Settings: Groq Key, Typography &amp; Sound" aria-label="Settings">Settings</button>
       </div>
     </header>
 
@@ -186,12 +188,14 @@
       <!-- Left Sidebar (All 31 Tools) -->
       <aside class="eduai-sidebar" id="eduai-sidebar">
         <div class="sidebar-mobile-header">
-          <span class="sidebar-title">📚 31 Dedicated Tools</span>
+          <span class="sidebar-title">31 Dedicated Tools</span>
           <button id="btn-close-sidebar" class="sidebar-close-btn" aria-label="Close menu">✕</button>
         </div>
 
         <div class="sidebar-search-box">
-          <span class="search-icon">🔍</span>
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </span>
           <input type="text" id="tool-search-input" placeholder="Search 31 tools (e.g. quiz, formula, lesson)..." />
         </div>
 
@@ -220,12 +224,12 @@
 
   <!-- Scripts in strict dependency order -->
   <script src="floo-crowd-bg.js?v=20261206-8"></script>
-  <script src="eduai-ui-fx.js?v=20261206-5"></script>
-  <script src="data.js?v=20261201-6"></script>
+  <script src="eduai-ui-fx.js?v=20261206-9"></script>
+  <script src="data.js?v=20261206-9"></script>
   <script src="local-config.js?v=20261201-6" onerror="this.remove()"></script>
-  <script src="ai.js?v=20261206-2"></script>
-  <script src="modules.js?v=20261206-4"></script>
-  <script src="app.js?v=20261206-6"></script>
+  <script src="ai.js?v=20261206-9"></script>
+  <script src="modules.js?v=20261206-9"></script>
+  <script src="app.js?v=20261206-9"></script>
 
 </body>
 </html>

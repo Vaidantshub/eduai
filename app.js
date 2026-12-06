@@ -50,7 +50,7 @@
       if (filtered.length === 0) {
         sidebarList.innerHTML = `
           <div class="sidebar-empty">
-            <span>🔍 No tools found</span>
+            <span>No tools found</span>
             <button id="btn-reset-filter" class="btn-small btn-outline" style="margin-top: 0.5rem;">Show All</button>
           </div>
         `;
@@ -71,7 +71,7 @@
         return `
           <button class="nav-tool-btn ${isActive ? 'active' : ''}" data-id="${m.id}" title="${m.name}: ${m.desc}">
             <span class="tool-num">#${m.id}</span>
-            <span class="tool-icn">${m.icon}</span>
+            ${m.icon ? `<span class="tool-icn">${m.icon}</span>` : ""}
             <div class="tool-info">
               <span class="tool-name">${m.name}</span>
               <span class="tool-badge-sub">${m.badge}</span>
@@ -158,50 +158,46 @@
       });
     }
 
-    // AI Key Settings Modal button
-    const aiKeyBtn = document.getElementById("btn-ai-key");
-    if (aiKeyBtn && window.EDUAI_AI) {
-      aiKeyBtn.addEventListener("click", () => {
-        window.EDUAI_AI.openSettingsModal();
-        playClick();
-      });
-      window.EDUAI_AI.updateStatusUI();
-    }
+    // Preferences (Font & Sound) shared cleanly with Settings modal
+    const fontPresets = ["", "font-jakarta", "font-system"];
+    const fontLabels = ["Aa", "Aa · JKT", "Aa · SYS"];
+    let fontIdx = 0;
+    try {
+      const savedFont = localStorage.getItem("sp_font");
+      if (savedFont && fontPresets.indexOf(savedFont) !== -1) {
+        fontIdx = fontPresets.indexOf(savedFont);
+        if (savedFont) document.body.classList.add(savedFont);
+      }
+    } catch (e) {}
 
-    // Sound toggle button
-    const soundBtn = document.getElementById("btn-sound");
-    if (soundBtn) {
-      soundBtn.addEventListener("click", () => {
-        soundEnabled = !soundEnabled;
-        soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
-        playClick();
-      });
-    }
-
-    // Font preset switcher
-    const fontBtn = document.getElementById("btn-font");
-    if (fontBtn) {
-      const fontPresets = ["", "font-jakarta", "font-system"];
-      const fontLabels = ["Aa", "Aa · JKT", "Aa · SYS"];
-      let fontIdx = 0;
-      try {
-        const savedFont = localStorage.getItem("sp_font");
-        if (savedFont && fontPresets.indexOf(savedFont) !== -1) {
-          fontIdx = fontPresets.indexOf(savedFont);
-          if (savedFont) document.body.classList.add(savedFont);
-          fontBtn.textContent = fontLabels[fontIdx];
-        }
-      } catch (e) {}
-
-      fontBtn.addEventListener("click", () => {
+    window.EDUAI_PREFS = {
+      getFontLabel: () => fontLabels[fontIdx],
+      cycleFont: () => {
         document.body.classList.remove("font-jakarta", "font-system");
         fontIdx = (fontIdx + 1) % fontPresets.length;
         if (fontPresets[fontIdx]) document.body.classList.add(fontPresets[fontIdx]);
-        fontBtn.textContent = fontLabels[fontIdx];
         try { localStorage.setItem("sp_font", fontPresets[fontIdx]); } catch (e) {}
         playClick();
+        return fontLabels[fontIdx];
+      },
+      isSoundEnabled: () => soundEnabled,
+      toggleSound: () => {
+        soundEnabled = !soundEnabled;
+        playClick();
+        return soundEnabled;
+      },
+      getSoundLabel: () => (soundEnabled ? "Sound: On" : "Sound: Off"),
+      playClick
+    };
+
+    // Settings Modal triggers (Hero Pill Navbar + App Navbar)
+    document.querySelectorAll(".js-open-settings").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (window.EDUAI_AI) window.EDUAI_AI.openSettingsModal();
+        playClick();
       });
-    }
+    });
+    if (window.EDUAI_AI) window.EDUAI_AI.updateStatusUI();
 
     // Quick Exhibition Demo button
     const demoBtn = document.getElementById("btn-quick-demo");
