@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>EDUAI — AI-Powered Education Assistant (School Exhibition)</title>
 
-  <!-- Typography: Inter, Poppins, Outfit, Plus Jakarta Sans -->
+  <!-- Typography: Instrument Serif (Editorial Italic), Inter, Poppins, Outfit, Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Poppins:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Poppins:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=20261206-5">
+  <link rel="stylesheet" href="style.css?v=20261206-6">
 </head>
 <body class="eduai-app">
 
@@ -28,32 +28,91 @@
   </div>
 
   <!-- ═══════════════════════════════════════════════════════════════════
-       SCREEN 1: HERO LANDING VIEW (Full Background Visible)
+       SCREEN 1: HERO LANDING VIEW (Editorial Frosted Pill + Marquee)
        ═══════════════════════════════════════════════════════════════════ -->
   <section id="screen-hero" class="hero-screen">
-    <div class="hero-content hero-minimal">
+    <!-- Top Floating Pill Navbar -->
+    <header class="hero-navbar-pill" aria-label="Primary Navigation">
+      <a href="#screen-hero" class="hero-nav-brand" id="hero-nav-home">
+        <span class="hero-nav-emblem" aria-hidden="true">✦</span>
+        <span>EDUAI.</span>
+      </a>
 
-      <!-- Interactive TechText Hero Wordmark -->
-      <div id="hero-tech-text" class="hero-tech-text" aria-label="EDUAI">
-        <h1 class="hero-title">
-          <span class="logo-edu">EDU</span><span class="logo-ai">AI</span>
-        </h1>
-      </div>
+      <nav class="hero-nav-links">
+        <button type="button" class="hero-nav-link active" data-hero-mod="1">Home</button>
+        <button type="button" class="hero-nav-link" data-hero-mod="1">PYQ Finder</button>
+        <button type="button" class="hero-nav-link" data-hero-mod="12">AI Solver</button>
+        <button type="button" class="hero-nav-link" data-hero-mod="13">Voice Agent</button>
+        <button type="button" class="hero-nav-link" data-hero-mod="20">Teacher</button>
+        <button type="button" class="hero-nav-link" data-hero-mod="30">Analytics</button>
+      </nav>
 
-      <p class="hero-tagline">
-        <span class="hero-accent-emerald">AI = Study Partner</span> &nbsp;•&nbsp; <span class="hero-accent-blue">Teacher = Guru</span>
+      <button type="button" class="hero-nav-cta" id="hero-nav-cta" data-hero-mod="28">
+        <span>Ask EDUAI</span>
+        <span class="hero-arrow-circle sm" aria-hidden="true">↗</span>
+      </button>
+    </header>
+
+    <!-- Main Centered Editorial Hero -->
+    <div class="hero-editorial-wrap">
+      <h1 class="hero-editorial-title">
+        Building smart minds<br>with <em class="hero-serif-italic">thoughtful AI</em>
+      </h1>
+
+      <p class="hero-editorial-sub">
+        At EDUAI, we help CBSE learners and teachers master complex concepts with 31 tailored AI tools, guiding every step from fundamentals to board-exam success.
       </p>
 
-      <!-- Primary Entry Action -->
-      <div class="hero-actions">
-        <button id="btn-enter-platform" class="btn-glow btn-large pulse">
-          🚀 Enter EDUAI Platform →
+      <div class="hero-cta-row">
+        <button id="btn-enter-platform" class="hero-get-started">
+          <span>Get Started</span>
+          <span class="hero-arrow-circle" aria-hidden="true">↗</span>
         </button>
+
+        <div class="hero-social-proof">
+          <div class="hero-avatars" aria-hidden="true">
+            <span class="hero-avatar av-1">👩‍🎓</span>
+            <span class="hero-avatar av-2">👨‍🔬</span>
+            <span class="hero-avatar av-3">👩‍🏫</span>
+            <span class="hero-avatar av-4">🧑‍💻</span>
+          </div>
+          <div class="hero-rating-col">
+            <div class="hero-stars" aria-label="5 out of 5 stars">★★★★★</div>
+            <span class="hero-trusted-txt">Trusted by 1,000+ CBSE students</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Working Divider Line + Infinite Marquee Strip -->
+    <div class="hero-marquee-section">
+      <div class="hero-divider-row">
+        <span class="hero-divider-line" aria-hidden="true"></span>
+        <span class="hero-divider-label">Powered by 31 dedicated AI modules &amp; live engines</span>
+        <span class="hero-divider-line" aria-hidden="true"></span>
       </div>
 
-      <p class="hero-instruction">
-        Click button or press <kbd>Enter</kbd>
-      </p>
+      <div class="hero-marquee-viewport" aria-label="Featured EDUAI Modules">
+        <div class="hero-marquee-track">
+          <button type="button" class="hero-marquee-item" data-marquee-mod="12"><span class="hm-icon hm-cyan">🧠</span> Doubt Solver</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="13"><span class="hm-icon hm-purple">🔮</span> Voice Agent</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="1"><span class="hm-icon hm-blue">🎯</span> CBSE PYQ Finder</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="2"><span class="hm-icon hm-amber">⚡</span> 80/20 Optimizer</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="6"><span class="hm-icon hm-teal">📝</span> Paper Generator</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="20"><span class="hm-icon hm-rose">👩‍🏫</span> Teacher Studio</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="28"><span class="hm-icon hm-indigo">🤖</span> Groq Central AI</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="14"><span class="hm-icon hm-emerald">📸</span> Vision OCR</button>
+          <!-- Duplicate track for seamless endless loop -->
+          <button type="button" class="hero-marquee-item" data-marquee-mod="12" aria-hidden="true"><span class="hm-icon hm-cyan">🧠</span> Doubt Solver</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="13" aria-hidden="true"><span class="hm-icon hm-purple">🔮</span> Voice Agent</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="1" aria-hidden="true"><span class="hm-icon hm-blue">🎯</span> CBSE PYQ Finder</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="2" aria-hidden="true"><span class="hm-icon hm-amber">⚡</span> 80/20 Optimizer</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="6" aria-hidden="true"><span class="hm-icon hm-teal">📝</span> Paper Generator</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="20" aria-hidden="true"><span class="hm-icon hm-rose">👩‍🏫</span> Teacher Studio</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="28" aria-hidden="true"><span class="hm-icon hm-indigo">🤖</span> Groq Central AI</button>
+          <button type="button" class="hero-marquee-item" data-marquee-mod="14" aria-hidden="true"><span class="hm-icon hm-emerald">📸</span> Vision OCR</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -151,7 +210,7 @@
   <script src="local-config.js?v=20261201-6" onerror="this.remove()"></script>
   <script src="ai.js?v=20261206-2"></script>
   <script src="modules.js?v=20261206-4"></script>
-  <script src="app.js?v=20261206-5"></script>
+  <script src="app.js?v=20261206-6"></script>
 
 </body>
 </html>

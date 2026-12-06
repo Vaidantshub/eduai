@@ -220,6 +220,7 @@
     function openPlatform(moduleId = 1) {
       if (heroScreen) heroScreen.classList.add("hidden");
       if (appShell) appShell.classList.remove("hidden");
+      document.body.classList.add("in-platform");
       if (dimmer) dimmer.style.opacity = "0.28";
       if (window.EDUAI) window.EDUAI.selectModule(moduleId);
       playClick();
@@ -229,6 +230,7 @@
     function showHero() {
       if (appShell) appShell.classList.add("hidden");
       if (heroScreen) heroScreen.classList.remove("hidden");
+      document.body.classList.remove("in-platform");
       if (dimmer) dimmer.style.opacity = "0";
       playClick();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -237,8 +239,12 @@
     const enterBtn = document.getElementById("btn-enter-platform");
     if (enterBtn) enterBtn.addEventListener("click", () => openPlatform(1));
 
-    const heroDemoBtn = document.getElementById("btn-hero-demo");
-    if (heroDemoBtn) heroDemoBtn.addEventListener("click", () => openPlatform(29));
+    document.querySelectorAll("[data-hero-mod], [data-marquee-mod]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const modId = parseInt(btn.getAttribute("data-hero-mod") || btn.getAttribute("data-marquee-mod"), 10);
+        openPlatform(Number.isNaN(modId) ? 1 : modId);
+      });
+    });
 
     const homeNavBtn = document.getElementById("nav-btn-home");
     if (homeNavBtn) homeNavBtn.addEventListener("click", showHero);
@@ -287,26 +293,8 @@
       }
     });
 
-    // Mount ElectricLogo on Navbar + TechText on Hero
+    // Mount ElectricLogo on Navbar
     if (window.EDUAI_FX) {
-      const heroTech = document.getElementById("hero-tech-text");
-      if (heroTech && window.EDUAI_FX.mountTechText) {
-        window.EDUAI_FX.mountTechText(heroTech, {
-          text: "EDUAI",
-          fontWeight: 800,
-          fontSize: 150,
-          color: "#f4f4f5",
-          splitAt: 3,
-          splitColor: "#e4e4e7",
-          accentColor: "#ffffff",
-          dashLength: 4,
-          dashGap: 2,
-          specks: 15,
-          clickKick: true,
-          draggable: true,
-          sweep: true
-        });
-      }
       const navLogo = document.getElementById("nav-electric-logo");
       if (navLogo && window.EDUAI_FX.mountElectricLogo) {
         window.EDUAI_FX.mountElectricLogo(navLogo, { color: "#f4f4f5", glowColor: "#d4d4d8", strands: 3 });
