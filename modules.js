@@ -62,7 +62,7 @@
           <span class="tool-id-badge">Tool #${module.id}</span>
           ${aiReady
             ? `<span class="tag-verified">Live AI Active</span>`
-            : `<span class="tag-meta"style="cursor:pointer;"onclick="window.EDUAI_AI && window.EDUAI_AI.openSettingsModal()">Offline Demo (Click to Add API Key)</span>`}
+            : `<span class="tag-meta" style="cursor:pointer;" onclick="window.EDUAI_AI && window.EDUAI_AI.openSettingsModal()">Offline Demo (Click to Add API Key)</span>`}
         </div>
         <h2 class="tool-title">${module.icon} ${module.name}</h2>
         <p class="tool-purpose"><strong>Purpose:</strong> ${module.desc}</p>
