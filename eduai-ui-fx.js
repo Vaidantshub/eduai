@@ -638,13 +638,393 @@
     };
   }
 
-  // ── 4. PromptBar (Interactive Composer + @ / + Models + Effort Sparks)
+  // ── 3b. ElectricBorder (WebGL2 Crackling Electric Border Shader)
+  function mountElectricBorder(el, opts = {}) {
+    if (!el) return null;
+    const {
+      color = "#7df9ff",
+      glowColor = "#5667ff",
+      speed = 1,
+      chaos = 0.45,
+      spread = 0.55,
+      thickness = 1.5,
+      strands = 3,
+      glow = 0.65,
+      intensity = 0.85,
+      arcs = 1,
+      flicker = 0.45,
+      borderRadius = 16,
+      offset = 0,
+      interactive = true,
+      cursorRadius = 90
+    } = opts;
+
+    el.classList.add("electric-border");
+    el.style.borderRadius = `${borderRadius}px`;
+
+    const canvas = document.createElement("canvas");
+    canvas.className = "electric-border__canvas";
+    const MARGIN = 64;
+    canvas.style.top = `${-MARGIN}px`;
+    canvas.style.left = `${-MARGIN}px`;
+    canvas.setAttribute("aria-hidden", "true");
+    el.appendChild(canvas);
+
+    const ARCS = 4;
+    const PULSES = 3;
+    const PIXEL_BUDGET = 3e6;
+    const SURGE_SPEED = 560;
+    const HALF_PI = Math.PI / 2;
+
+    const parseRgb = (hex) => {
+      const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || "").trim());
+      if (!m) return [0.49, 0.98, 1];
+      const f = m[1].length === 3 ? m[1].replace(/./g, (d) => d + d) : m[1];
+      return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16) / 255);
+    };
+    const baseRgb = parseRgb(color);
+    const coreRgb = baseRgb.map((c) => c + (1 - c) * 0.55);
+    const glowRgb = glowColor ? parseRgb(glowColor) : baseRgb;
+
+    let gl = null;
+    let progInfo = null;
+    try {
+      gl = canvas.getContext && canvas.getContext("webgl2", {
+        alpha: true,
+        premultipliedAlpha: true,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: "default"
+      });
+    } catch (_) {
+      gl = null;
+    }
+
+    if (gl) {
+      const VERT = `#version 300 es
+const vec2 corners[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+void main() { gl_Position = vec4(corners[gl_VertexID], 0.0, 1.0); }`;
+      const FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+uniform vec2 uSize;
+uniform float uRatio;
+uniform vec2 uCenter;
+uniform vec2 uHalf;
+uniform float uRadius;
+uniform vec3 uParam;
+uniform float uPerimeter;
+uniform vec4 uCells;
+uniform vec2 uSoft;
+uniform float uTime;
+uniform float uPower;
+uniform float uReveal;
+uniform vec3 uHover;
+uniform float uHoverRadius;
+uniform vec4 uPulses[${PULSES}];
+uniform vec3 uCore;
+uniform vec3 uGlowColor;
+uniform float uIntensity;
+uniform float uGlow;
+uniform float uThickness;
+uniform float uStrands;
+uniform float uChaos;
+uniform float uSpread;
+uniform float uFlicker;
+uniform vec4 uArcEnds[${ARCS}];
+uniform vec4 uArcShape[${ARCS}];
+out vec4 fragColor;
+uint scramble(uint x){x^=x>>16u;x*=0x7feb352du;x^=x>>15u;x*=0x846ca68bu;x^=x>>16u;return x;}
+vec2 slant(uint x,uint y,uint s){uint h=scramble(x*0x8da6b343u+y*0xd8163841u+s*0xcb1ab31fu);return vec2(uvec2(h,h>>8u)&255u)/127.5-1.0;}
+vec2 ring(vec2 p,float period,uint seed){
+  vec2 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.0-15.0)+10.0);
+  float du=30.0*f.x*f.x*(f.x*(f.x-2.0)+1.0);
+  uint x0=uint(mod(i.x,period)),x1=uint(mod(i.x+1.0,period)),y0=uint(i.y+65536.0);
+  vec2 ga=slant(x0,y0,seed),gb=slant(x1,y0,seed),gc=slant(x0,y0+1u,seed),gd=slant(x1,y0+1u,seed);
+  float va=dot(ga,f),vb=dot(gb,f-vec2(1.0,0.0)),vc=dot(gc,f-vec2(0.0,1.0)),vd=dot(gd,f-vec2(1.0,1.0)),k=va-vb-vc+vd;
+  return vec2(va+u.x*(vb-va)+u.y*(vc-va)+u.x*u.y*k,ga.x+u.x*(gb.x-ga.x)+u.y*(gc.x-ga.x)+u.x*u.y*(ga.x-gb.x-gc.x+gd.x)+du*(vb-va+u.y*k));
+}
+float wobble(float x,uint seed){return ring(vec2(x,0.5),1048576.0,seed).x;}
+vec2 frameAt(vec2 p){
+  vec2 q=abs(p)-max(uHalf-uRadius,0.0);
+  float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-uRadius,quarter=uPerimeter*0.25;
+  vec2 v=abs(p)-uParam.xy;
+  float t=v.x>0.0&&v.y>0.0?uParam.x+uParam.z*atan(v.x,v.y):(v.x>v.y?uParam.x+1.5707963*uParam.z+uParam.y-abs(p.y):abs(p.x));
+  t=clamp(t,0.0,quarter);
+  float s=p.x>=0.0?(p.y<0.0?t:2.0*quarter-t):(p.y<0.0?4.0*quarter-t:2.0*quarter+t);
+  return vec2(s,d);
+}
+vec2 glowShape(float l,float sp,float w){float x=abs(l),y=abs(sp);return vec2(exp(-x*x/(w*w*0.5))+exp(-y/(w*2.2))*0.6,exp(-y/(w*4.5))*0.5);}
+void addArc(vec2 p,vec4 ends,vec4 info,float t,inout vec3 light,inout float energy){
+  if(info.y<0.002)return;
+  vec2 ab=ends.zw-ends.xy;float len=max(length(ab),1.0);vec2 dir=ab/len,rel=p-ends.xy;
+  float along=dot(rel,dir),side=dot(rel,vec2(-dir.y,dir.x)),margin=abs(info.x)+(0.6+uChaos)*(2.0+len*0.08)+uThickness*12.0+10.0;
+  if(along<-margin||along>len+margin||abs(side)>margin)return;
+  float u=clamp(along/len,0.0,1.0),taper=sin(3.14159265*u),settle=smoothstep(0.0,0.15,u)*smoothstep(1.0,0.85,u);
+  float bendSlope=3.14159265/len*cos(3.14159265*u)*settle,beyond=max(-along,0.0)+max(along-len,0.0);
+  for(int c=0;c<2;c++){
+    uint seed=uint(info.z*131.0)+uint(c)*29u+7u;
+    float jag=0.0,jagSlope=0.0,wave=max(len*0.3,14.0),weight=(0.6+uChaos)*(1.5+len*0.05)*(c==0?1.0:1.5);
+    for(int o=0;o<3;o++){vec2 n=ring(vec2(along/wave+info.z*3.0,t*(1.4+float(o)*1.1)),1048576.0,seed+uint(o));jag+=n.x*weight;jagSlope+=n.y*weight/wave;wave*=0.42;weight*=0.4;}
+    float offset=(info.x+jag)*taper,offsetSlope=(info.x+jag)*bendSlope+jagSlope*taper*settle,across=(side-offset)/sqrt(1.0+offsetSlope*offsetSlope);
+    float w=uThickness*(c==0?0.9:0.6);vec2 g=glowShape(length(vec2(beyond,across)),length(vec2(beyond,across)),w);float k=info.y*(c==0?1.0:0.45);
+    light+=(uCore*g.x+uGlowColor*g.y*uGlow)*k;energy+=(g.x+g.y*uGlow)*k;
+  }
+}
+void main(){
+  vec2 p=vec2(gl_FragCoord.x/uRatio,uSize.y-gl_FragCoord.y/uRatio),frame=frameAt(p-uCenter);
+  float s=frame.x,d=frame.y,t=uTime,energy=0.0;vec3 light=vec3(0.0);
+  float along=min(s,uPerimeter-s),front=uReveal*(uPerimeter*0.5+80.0);
+  float shown=smoothstep(front,front-70.0,along)*uPower,flare=uReveal<1.0?exp(-pow((along-front+30.0)/26.0,2.0))*uPower:0.0;
+  vec2 toHover=p-uHover.xy;float heat=uHover.z*exp(-dot(toHover,toHover)/(uHoverRadius*uHoverRadius)),surge=0.0;
+  for(int i=0;i<${PULSES};i++){vec4 pulse=uPulses[i];if(pulse.z<=0.0)continue;float gap=min(abs(s-pulse.x),uPerimeter-abs(s-pulse.x)),wave=(gap-pulse.y*${SURGE_SPEED}.0)/46.0;surge+=exp(-wave*wave)*pulse.z*exp(-pulse.y*1.2);}
+  heat=min(heat*0.7+surge*0.8+flare*0.6,1.2);
+  float frameFade=smoothstep(0.0,14.0,min(min(p,uSize-p).x,min(p,uSize-p).y)),edge=abs(d),inward=d<0.0?exp(d/14.0):1.0;
+  float bloom=(exp(-edge/3.0)*0.1+exp(-edge/16.0)*0.05*inward)*uGlow*(1.0+heat*0.6)*shown;
+  light+=uGlowColor*bloom;energy+=bloom;
+  float bendAmp=uSpread*16.0*(1.0+heat*0.35),rippleAmp=uSpread*6.0*(1.0+heat*0.3),crinkleAmp=uChaos*4.5*(1.0+heat*0.3);
+  float squeeze=min(1.0,34.0/max((bendAmp+rippleAmp)*1.6+crinkleAmp,1e-3));
+  bendAmp*=squeeze;rippleAmp*=squeeze;crinkleAmp*=squeeze;
+  float reach=(bendAmp*1.9+rippleAmp+crinkleAmp*1.6)*1.3+uThickness*14.0+8.0;
+  if(edge<reach&&shown>0.0){
+    float fade=smoothstep(reach,reach*0.55,edge),count=min(uStrands+heat*1.2,6.0),slopeScale=1.0/uPerimeter;
+    for(int i=0;i<6;i++){
+      float fi=float(i);if(fi>=ceil(count))break;
+      float present=clamp(count-fi,0.0,1.0),lead=i==0?1.0:0.0,range=mix(1.35+fi*0.18,0.7,lead),x=s*slopeScale;
+      uint seed=uint(i)*7u+3u;
+      vec2 a=ring(vec2(x*uCells.x,t*0.7+fi*3.1),uCells.x,seed),b=ring(vec2(x*uCells.y,t*1.9+fi*1.7),uCells.y,seed+1u);
+      vec2 c=ring(vec2(x*uCells.z,t*4.6+fi*0.9),uCells.z,seed+2u),e=ring(vec2(x*uCells.w,t*6.8),uCells.w,seed+3u);
+      float drift=lead>0.5?0.0:wobble(fi*7.3,seed+9u)*2.5*uSpread;
+      float offset=(a.x*bendAmp+b.x*rippleAmp)*range+(c.x+e.x*0.35)*crinkleAmp+drift;
+      float slope=((a.y*uCells.x*bendAmp+b.y*uCells.y*rippleAmp)*range+(c.y*uCells.z+e.y*0.35*uCells.w)*crinkleAmp)*slopeScale;
+      float across=(d-offset)/sqrt(1.0+slope*slope),spread=d-a.x*bendAmp*range-drift;
+      float swell=0.5+0.5*ring(vec2(x*uSoft.y,t*2.0+fi*5.1),uSoft.y,seed+8u).x,w=uThickness*mix(0.55,1.0,lead)*(0.5+swell);
+      float vis=mix(0.3+0.45*smoothstep(-0.25,0.2,ring(vec2(x*uSoft.x,t*0.5+fi*3.7),uSoft.x,seed+5u).x),1.0,lead);
+      float spark=1.0-uFlicker*0.3*(0.5+0.5*wobble(t*13.0+fi*2.3,seed+6u)),weight=max(vis,heat*0.6)*spark*fade*present*(0.7+0.6*swell);
+      vec2 g=glowShape(across,spread,w)*weight;g.y*=inward;
+      float haze=uGlow*(1.0+heat*0.5);light+=uCore*g.x+uGlowColor*g.y*haze;energy+=g.x+g.y*haze;
+    }
+    light*=shown;energy*=shown;
+  }
+  for(int i=0;i<${ARCS};i++)addArc(p,uArcEnds[i],uArcShape[i],t,light,energy);
+  float gain=uIntensity*(1.0+uFlicker*0.5*wobble(t*4.6+7.0,3u))*(1.0+heat*0.25)*1.4;
+  light*=frameFade;energy*=frameFade;
+  float alpha=1.0-exp(-energy*gain);vec3 col=1.0-exp(-light*gain);
+  fragColor=vec4(clamp(col,0.0,alpha),alpha);
+}`;
+      const comp = (type, src) => {
+        const sh = gl.createShader(type);
+        if (!sh) return null;
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { gl.deleteShader(sh); return null; }
+        return sh;
+      };
+      const vs = comp(gl.VERTEX_SHADER, VERT);
+      const fs = comp(gl.FRAGMENT_SHADER, FRAG);
+      const prog = vs && fs ? gl.createProgram() : null;
+      if (prog) {
+        gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+        gl.deleteShader(vs); gl.deleteShader(fs);
+        if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          const uniforms = {};
+          const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+          for (let i = 0; i < n; i++) {
+            const info = gl.getActiveUniform(prog, i);
+            if (info) uniforms[info.name.replace(/\[0\]$/, "")] = gl.getUniformLocation(prog, info.name);
+          }
+          progInfo = { program: prog, uniforms };
+        } else { gl.deleteProgram(prog); }
+      }
+    }
+
+    if (!gl || !progInfo) {
+      el.classList.add("electric-border--fallback");
+      el.style.setProperty("--eb-color", color);
+      return { wake() {}, destroy() { el.classList.remove("electric-border", "electric-border--fallback"); } };
+    }
+
+    const vao = gl.createVertexArray();
+    const arcEnds = new Float32Array(ARCS * 4);
+    const arcShape = new Float32Array(ARCS * 4);
+    const pulseData = new Float32Array(PULSES * 4);
+    const size = { width: 1, height: 1, ratio: 1 };
+    const pointer = { x: 0, y: 0, over: false, near: false };
+    const hover = { x: 0, y: 0, vx: 0, vy: 0, power: 0 };
+    const sparks = [];
+    const pulses = [];
+    let path = { hx: 1, hy: 1, r: 0, vr: 0, ax: 1, ay: 1, quarter: 4, perimeter: 16 };
+    let reveal = 0;
+    let time = Math.random() * 100;
+    let raf = 0;
+    let last = 0;
+    let dead = false;
+    let visible = true;
+
+    const roundBox = (x, y, hx, hy, r) => {
+      const qx = Math.abs(x) - (hx - r), qy = Math.abs(y) - (hy - r);
+      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+    };
+    const pathOf = (w, h, rad, off) => {
+      const hx = Math.max(1, w / 2 + off), hy = Math.max(1, h / 2 + off);
+      const r = Math.min(Math.min(hx, hy), Math.max(0, rad + off));
+      const vr = Math.min(r + 48, Math.min(hx, hy)), ax = hx - vr, ay = hy - vr;
+      const quarter = ax + ay + HALF_PI * vr;
+      return { hx, hy, r, vr, ax, ay, quarter, perimeter: quarter * 4 };
+    };
+    const pointOn = (p, s) => {
+      const u = ((s % p.perimeter) + p.perimeter) % p.perimeter;
+      const part = Math.min(3, Math.floor(u / p.quarter));
+      const rest = u - part * p.quarter;
+      const local = part % 2 ? p.quarter - rest : rest;
+      let x, y;
+      if (local <= p.ax) { x = local; y = -p.hy; }
+      else if (local <= p.ax + HALF_PI * p.vr) {
+        const ang = p.vr > 0 ? (local - p.ax) / p.vr : 0;
+        const dx = Math.sin(ang), dy = -Math.cos(ang);
+        let lo = 0, hi = p.vr + p.r + 2;
+        for (let k = 0; k < 16; k++) {
+          const mid = (lo + hi) / 2;
+          if (roundBox(p.ax + dx * mid, -p.ay + dy * mid, p.hx, p.hy, p.r) < 0) lo = mid; else hi = mid;
+        }
+        x = p.ax + dx * lo; y = -p.ay + dy * lo;
+      } else { x = p.hx; y = -p.ay + (local - p.ax - HALF_PI * p.vr); }
+      const px = x * (part >= 2 ? -1 : 1), py = y * (part === 1 || part === 2 ? -1 : 1);
+      const nx = roundBox(px + 0.5, py, p.hx, p.hy, p.r) - roundBox(px - 0.5, py, p.hx, p.hy, p.r);
+      const ny = roundBox(px, py + 0.5, p.hx, p.hy, p.r) - roundBox(px, py - 0.5, p.hx, p.hy, p.r);
+      const len = Math.hypot(nx, ny) || 1;
+      return { x: px, y: py, nx: nx / len, ny: ny / len };
+    };
+    const nearestOn = (p, x, y) => {
+      const qx = Math.abs(x) - p.ax, qy = Math.abs(y) - p.ay;
+      let t = qx > 0 && qy > 0 ? p.ax + p.vr * Math.atan2(qx, qy) : (qx > qy ? p.ax + HALF_PI * p.vr + p.ay - Math.abs(y) : Math.abs(x));
+      t = Math.min(p.quarter, Math.max(0, t));
+      return x >= 0 ? (y < 0 ? t : 2 * p.quarter - t) : (y < 0 ? 4 * p.quarter - t : 2 * p.quarter + t);
+    };
+    const resize = () => {
+      const w = Math.max(1, el.offsetWidth || el.clientWidth || 320);
+      const h = Math.max(1, el.offsetHeight || el.clientHeight || 88);
+      const cw = w + MARGIN * 2, ch = h + MARGIN * 2;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(PIXEL_BUDGET / (cw * ch)));
+      const pw = Math.max(1, Math.round(cw * ratio)), ph = Math.max(1, Math.round(ch * ratio));
+      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+      canvas.style.width = `${cw}px`; canvas.style.height = `${ch}px`;
+      size.width = w; size.height = h; size.ratio = pw / cw;
+      path = pathOf(w, h, borderRadius, offset);
+    };
+    const spawnArc = (now, near) => {
+      const span = Math.min(path.perimeter * 0.3, 60 + Math.random() * 90);
+      const from = (near != null ? near : Math.random() * path.perimeter) - span * (0.2 + Math.random() * 0.6);
+      const to = from + span;
+      const a = pointOn(path, from), b = pointOn(path, to), mid = pointOn(path, (from + to) / 2);
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+      const bow = Math.min(MARGIN - 30, len * (0.14 + Math.random() * 0.16) + 5);
+      return { ax: a.x, ay: a.y, bx: b.x, by: b.y, bow: ((-dy / len) * mid.nx + (dx / len) * mid.ny) >= 0 ? bow : -bow, seed: 1 + Math.random() * 60, born: now, life: 0.35 + Math.random() * 0.45 };
+    };
+    const frame = (now) => {
+      raf = 0;
+      if (dead || !visible || document.hidden) return;
+      const reduced = REDUCED_MOTION();
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000 || 0));
+      last = Math.max(last, now);
+      time += dt * speed * (reduced ? 0.2 : 1);
+      reveal = reduced ? 1 : Math.min(1, reveal + dt / 0.9);
+      const engaged = interactive && pointer.near;
+      if (engaged && hover.power < 0.01) { hover.x = pointer.x; hover.y = pointer.y; hover.vx = 0; hover.vy = 0; }
+      hover.vx += ((pointer.x - hover.x) * 120 - hover.vx * 19) * dt;
+      hover.vy += ((pointer.y - hover.y) * 120 - hover.vy * 19) * dt;
+      hover.x += hover.vx * dt; hover.y += hover.vy * dt;
+      hover.power += ((engaged ? 1 : 0) - hover.power) * (1 - Math.exp(-dt / (engaged ? 0.3 : 0.55)));
+      for (let i = sparks.length - 1; i >= 0; i--) if (time - sparks[i].born > sparks[i].life) sparks.splice(i, 1);
+      if (!reduced && reveal >= 1 && arcs > 0 && sparks.length < ARCS) {
+        const ch = dt * speed * arcs;
+        if (Math.random() < ch * 5 * hover.power) sparks.push(spawnArc(time, nearestOn(path, hover.x - size.width / 2, hover.y - size.height / 2)));
+        else if (Math.random() < ch * (0.6 + path.perimeter / 2400)) sparks.push(spawnArc(time, null));
+      }
+      for (let i = 0; i < ARCS; i++) {
+        const o = i * 4, sp = sparks[i];
+        if (!sp) { arcShape[o + 1] = 0; continue; }
+        const k = Math.min(1, Math.max(0, (time - sp.born) / sp.life));
+        arcEnds[o] = sp.ax + size.width / 2 + MARGIN; arcEnds[o + 1] = sp.ay + size.height / 2 + MARGIN;
+        arcEnds[o + 2] = sp.bx + size.width / 2 + MARGIN; arcEnds[o + 3] = sp.by + size.height / 2 + MARGIN;
+        arcShape[o] = sp.bow; arcShape[o + 1] = Math.sin(Math.PI * k); arcShape[o + 2] = sp.seed;
+      }
+      for (let i = pulses.length - 1; i >= 0; i--) if (now - pulses[i].born > 2200) pulses.splice(i, 1);
+      for (let i = 0; i < PULSES; i++) {
+        const o = i * 4, pu = pulses[i];
+        if (!pu) { pulseData[o + 2] = 0; continue; }
+        pulseData[o] = pu.s; pulseData[o + 1] = (now - pu.born) / 1000; pulseData[o + 2] = 1;
+      }
+      const cw = size.width + MARGIN * 2, ch2 = size.height + MARGIN * 2, u = progInfo.uniforms;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(progInfo.program);
+      gl.uniform2f(u.uSize, cw, ch2); gl.uniform1f(u.uRatio, size.ratio); gl.uniform2f(u.uCenter, cw / 2, ch2 / 2);
+      gl.uniform2f(u.uHalf, path.hx, path.hy); gl.uniform1f(u.uRadius, path.r); gl.uniform3f(u.uParam, path.ax, path.ay, path.vr);
+      gl.uniform1f(u.uPerimeter, path.perimeter);
+      gl.uniform4f(u.uCells, Math.max(1, Math.round(path.perimeter / 75)), Math.max(2, Math.round(path.perimeter / 25)), Math.max(3, Math.round(path.perimeter / 9)), Math.max(4, Math.round(path.perimeter / 4)));
+      gl.uniform2f(u.uSoft, Math.max(1, Math.round(path.perimeter / 150)), Math.max(1, Math.round(path.perimeter / 50)));
+      gl.uniform1f(u.uTime, time); gl.uniform1f(u.uPower, 1); gl.uniform1f(u.uReveal, reveal);
+      gl.uniform3f(u.uHover, hover.x + MARGIN, hover.y + MARGIN, interactive ? hover.power : 0);
+      gl.uniform1f(u.uHoverRadius, cursorRadius); gl.uniform4fv(u.uPulses, pulseData);
+      gl.uniform3fv(u.uCore, coreRgb); gl.uniform3fv(u.uGlowColor, glowRgb);
+      gl.uniform1f(u.uIntensity, intensity); gl.uniform1f(u.uGlow, glow); gl.uniform1f(u.uThickness, thickness);
+      gl.uniform1f(u.uStrands, strands); gl.uniform1f(u.uChaos, chaos); gl.uniform1f(u.uSpread, spread);
+      gl.uniform1f(u.uFlicker, reduced ? 0 : flicker); gl.uniform4fv(u.uArcEnds, arcEnds); gl.uniform4fv(u.uArcShape, arcShape);
+      gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      raf = requestAnimationFrame(frame);
+    };
+    const wake = () => { if (!raf && !dead && visible && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+    const onMove = (e) => {
+      const r = el.getBoundingClientRect();
+      pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top;
+      pointer.over = pointer.x >= 0 && pointer.y >= 0 && pointer.x <= r.width && pointer.y <= r.height;
+      pointer.near = pointer.x >= -MARGIN / 2 && pointer.y >= -MARGIN / 2 && pointer.x <= r.width + MARGIN / 2 && pointer.y <= r.height + MARGIN / 2;
+      if (pointer.near) wake();
+    };
+    const onDown = (e) => {
+      onMove(e);
+      if (!pointer.over || !interactive || REDUCED_MOTION()) return;
+      const along = nearestOn(path, pointer.x - size.width / 2, pointer.y - size.height / 2);
+      pulses.push({ s: along, born: performance.now() });
+      if (pulses.length > PULSES) pulses.shift();
+      if (sparks.length < ARCS) sparks.push(spawnArc(time, along));
+      wake();
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerdown", onDown, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => { resize(); wake(); }) : null;
+    if (ro) ro.observe(el);
+    let io = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver((es) => { visible = es.some((x) => x.isIntersecting); wake(); });
+      io.observe(el);
+    }
+    document.addEventListener("visibilitychange", wake);
+    resize(); wake();
+
+    return {
+      wake() { resize(); wake(); },
+      destroy() {
+        dead = true; cancelAnimationFrame(raf);
+        if (ro) ro.disconnect();
+        if (io) io.disconnect();
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerdown", onDown);
+        document.removeEventListener("visibilitychange", wake);
+        if (gl && !gl.isContextLost()) { gl.deleteVertexArray(vao); gl.deleteProgram(progInfo.program); }
+      }
+    };
+  }
+
+  // ── 4. PromptBar + ElectricBorder (React Bits PromptBar + @ / + Effort Sparks + Morph Glyph)
   function mountPromptBar(container, opts = {}) {
     if (!container) return null;
     const {
       placeholder = "Ask anything — type @ for sources or / for commands",
       sources = [
-        { key: "files", name: "Photos & files", description: "Upload question image for Vision AI", attach: true },
+        { key: "files", name: "Photos & files", description: "Upload from this device", attach: true },
         { key: "ncert", name: "NCERT Formulas", description: "Attach CBSE formula sheet context" },
         { key: "pyq", name: "Board PYQs", description: "Cross-check against 10-year pattern" },
         { key: "marking", name: "CBSE Marking", description: "Strict board step-marking format" }
@@ -656,58 +1036,91 @@
         { key: "mnemonic", name: "/mnemonic", description: "Fast memory trick" }
       ],
       models = [
-        { key: "qwen/qwen3.8-27b", name: "Qwen 3.8 27B", tag: "Vision + Text" },
+        { key: "qwen/qwen3.8-27b", name: "Qwen 3.8 27B", tag: "Flagship" },
         { key: "openai/gpt-oss-120b", name: "GPT-OSS 120B", tag: "Deep" },
         { key: "openai/gpt-oss-20b", name: "GPT-OSS 20B", tag: "Fast" }
       ],
       efforts = ["Low", "Medium", "High", "Extra", "Max"],
       defaultEffort = "High",
       inputId = "",
+      width = 640,
+      radius = 16,
+      background = "#181a24",
+      color = "#f5f5f5",
+      menuBackground = "#222536",
+      sparkColor = "#b39dff",
+      sparkBoost = 1,
+      morphDuration = 240,
+      squash = 0.12,
+      tilt = 8,
+      pressScale = 0.96,
+      electricBorder = true,
+      borderColor = "#7df9ff",
+      glowColor = "#5667ff",
       onSend,
       onStop,
       onAttach,
-      onDictate
+      onDictate,
+      onEffortChange
     } = opts;
 
     const LINE = 22;
     const EDGE = 11;
+    const ARROW_UP = [12, 4.5, 18.5, 11, 14.25, 11, 14.25, 19.5, 9.75, 19.5, 9.75, 11, 5.5, 11];
+    const SQUARE = [12, 6, 18, 6, 18, 12, 18, 18, 6, 18, 6, 12, 6, 6];
+    const mixNum = (a, b, t) => a + (b - a) * t;
+    const pathAt = (t) => {
+      let d = "";
+      for (let i = 0; i < ARROW_UP.length; i += 2) {
+        d += `${i ? "L" : "M"}${mixNum(ARROW_UP[i], SQUARE[i], t).toFixed(2)} ${mixNum(ARROW_UP[i + 1], SQUARE[i + 1], t).toFixed(2)}`;
+      }
+      return `${d}Z`;
+    };
+
     let effortIdx = Math.max(0, efforts.indexOf(defaultEffort));
     let modelIdx = 0;
     let busy = false;
-    let menuKind = null; // 'at' | 'slash' | 'model' | 'effort' | null
+    let menuKind = null;
     let menuCursor = 0;
     let dismissed = false;
     let listening = false;
+    let morphVal = 0;
+    let morphRaf = 0;
     const attachments = [];
 
     const root = document.createElement("div");
     root.className = "prompt-bar eduai-prompt-bar";
-    root.style.setProperty("--pb-bg", "rgba(15, 23, 42, 0.88)");
-    root.style.setProperty("--pb-ink", "#f5f5f5");
-    root.style.setProperty("--pb-menu", "#1b2438");
-    root.style.setProperty("--pb-spark", "#b39dff");
-    root.style.setProperty("--pb-radius", "16px");
+    root.style.setProperty("--pb-bg", background);
+    root.style.setProperty("--pb-ink", color);
+    root.style.setProperty("--pb-menu", menuBackground);
+    root.style.setProperty("--pb-spark", sparkColor);
+    root.style.setProperty("--pb-w", `${width}px`);
+    root.style.setProperty("--pb-radius", `${radius}px`);
+    root.style.setProperty("--pb-press", String(pressScale));
     root.innerHTML = `
       <div class="prompt-bar__menu hidden" role="listbox"></div>
-      <div class="prompt-bar__box">
-        <canvas class="prompt-bar__sparks hidden" aria-hidden="true"></canvas>
-        <div class="prompt-bar__chips hidden"></div>
-        <textarea ${inputId ? `id="${inputId}"` : ""} class="prompt-bar__input" rows="2" placeholder="${placeholder}"></textarea>
-        <div class="prompt-bar__foot">
-          <div class="prompt-bar__tools">
-            <button type="button" class="prompt-bar__btn" data-act="plus" title="Attach image or insert @source" aria-label="Add source or file">+</button>
-            <button type="button" class="prompt-bar__pill" data-act="model" title="Switch Groq AI Model">
-              <span data-bind="modelName"></span> ▾
+      <div class="prompt-bar__border-host">
+        <div class="prompt-bar__field prompt-bar__box" role="presentation">
+          <canvas class="prompt-bar__sparks hidden" aria-hidden="true"></canvas>
+          <div class="prompt-bar__chips hidden"></div>
+          <textarea ${inputId ? `id="${inputId}"` : ""} class="prompt-bar__input" rows="1" placeholder="${placeholder}"></textarea>
+          <div class="prompt-bar__bar">
+            <button type="button" class="prompt-bar__tool" data-act="plus" title="Attach image or insert @source" aria-label="Add files and sources">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
             </button>
-            <button type="button" class="prompt-bar__pill" data-act="effort" title="Adjust Reasoning Effort">
+            <button type="button" class="prompt-bar__pick" data-act="model" title="Choose model" aria-label="Choose model">
+              <span data-bind="modelName"></span>
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <button type="button" class="prompt-bar__pick" data-act="effort" title="Choose effort" aria-label="Choose effort">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.7L18.5 9.6l-4.6 1.9L12 16.2l-1.9-4.7L5.5 9.6l4.6-1.9z"/></svg>
               <span data-bind="effortName"></span>
             </button>
-          </div>
-          <div class="prompt-bar__tools">
-            ${onDictate ? `<button type="button" class="prompt-bar__btn" data-act="dictate" title="Voice Input" aria-label="Dictate"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></button>` : ""}
+            <span class="prompt-bar__spacer"></span>
+            ${onDictate ? `<button type="button" class="prompt-bar__tool" data-act="dictate" title="Voice Input" aria-label="Dictate"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></button>` : ""}
             <button type="button" class="prompt-bar__send" data-act="send" disabled aria-label="Send message">
               <svg class="prompt-bar__glyph" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-                <path d="M12 4.5 L18.5 11 L14.25 11 L14.25 19.5 L9.75 19.5 L9.75 11 L5.5 11 Z"></path>
+                <path d="${pathAt(0)}"></path>
               </svg>
             </button>
           </div>
@@ -716,8 +1129,13 @@
     `;
     container.replaceChildren(root);
 
+    const borderHost = root.querySelector(".prompt-bar__border-host");
+    const ebCtrl = electricBorder && borderHost
+      ? mountElectricBorder(borderHost, { color: borderColor, glowColor, borderRadius: radius })
+      : null;
+
     const menuEl = root.querySelector(".prompt-bar__menu");
-    const boxEl = root.querySelector(".prompt-bar__box");
+    const boxEl = root.querySelector(".prompt-bar__field") || root.querySelector(".prompt-bar__box");
     const sparkCanvas = root.querySelector(".prompt-bar__sparks");
     const chipsEl = root.querySelector(".prompt-bar__chips");
     const textarea = root.querySelector(".prompt-bar__input");
@@ -726,12 +1144,37 @@
     const effortBtn = root.querySelector('[data-act="effort"]');
     const dictBtn = root.querySelector('[data-act="dictate"]');
     const sendBtn = root.querySelector('[data-act="send"]');
+    const glyphSvg = sendBtn.querySelector("svg");
     const glyphPath = sendBtn.querySelector("path");
     const modelSpan = root.querySelector('[data-bind="modelName"]');
     const effortSpan = root.querySelector('[data-bind="effortName"]');
 
-    const ARROW_PATH = "M12 4.5 L18.5 11 L14.25 11 L14.25 19.5 L9.75 19.5 L9.75 11 L5.5 11 Z";
-    const STOP_PATH = "M6 6 L18 6 L18 18 L6 18 Z";
+    function animateMorph(targetBusy) {
+      const target = targetBusy ? 1 : 0;
+      if (REDUCED_MOTION() || morphDuration <= 0) {
+        morphVal = target;
+        glyphPath.setAttribute("d", pathAt(morphVal));
+        if (glyphSvg && glyphSvg.style) glyphSvg.style.transform = "";
+        return;
+      }
+      cancelAnimationFrame(morphRaf);
+      const startVal = morphVal;
+      const dir = targetBusy ? 1 : -1;
+      const t0 = performance.now();
+      const stepMorph = (now) => {
+        const u = Math.min(1, (now - t0) / morphDuration);
+        const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        morphVal = startVal + (target - startVal) * eased;
+        glyphPath.setAttribute("d", pathAt(morphVal));
+        const goo = Math.sin(morphVal * Math.PI);
+        const sx = 1 - squash * goo;
+        if (glyphSvg && glyphSvg.style) {
+          glyphSvg.style.transform = goo > 0.002 ? `rotate(${dir * tilt * goo}deg) scale(${sx}, ${1 / sx})` : "";
+        }
+        if (u < 1) morphRaf = requestAnimationFrame(stepMorph);
+      };
+      morphRaf = requestAnimationFrame(stepMorph);
+    }
 
     // Sparks canvas animation for Max Effort
     let sparkRaf = 0;
@@ -739,8 +1182,8 @@
     const parts = [];
     function updateSparks() {
       const isMax = effortIdx === efforts.length - 1;
-      if (isMax) root.setAttribute("data-max", "");
-      else root.removeAttribute("data-max");
+      if (isMax) { root.setAttribute("data-max", ""); boxEl.setAttribute("data-max", ""); effortBtn.setAttribute("data-max", ""); }
+      else { root.removeAttribute("data-max"); boxEl.removeAttribute("data-max"); effortBtn.removeAttribute("data-max"); }
       sparkCanvas.classList.toggle("hidden", !isMax);
       if (!isMax || REDUCED_MOTION()) {
         cancelAnimationFrame(sparkRaf);
@@ -751,48 +1194,39 @@
       const ctx = sparkCanvas.getContext && sparkCanvas.getContext("2d");
       if (!ctx) return;
       let last = performance.now();
+      let pulse = 0;
+      let speed = 1;
       function frame(now) {
-        if (effortIdx !== efforts.length - 1) {
-          sparkRaf = 0;
-          return;
-        }
+        if (effortIdx !== efforts.length - 1) { sparkRaf = 0; return; }
         sparkRaf = requestAnimationFrame(frame);
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
         const w = boxEl.clientWidth || 360;
-        const h = boxEl.clientHeight || 96;
-        if (sparkCanvas.width !== w || sparkCanvas.height !== h) {
-          sparkCanvas.width = w;
-          sparkCanvas.height = h;
-        }
+        const h = boxEl.clientHeight || 88;
+        if (sparkCanvas.width !== w || sparkCanvas.height !== h) { sparkCanvas.width = w; sparkCanvas.height = h; }
         typing.energy *= Math.exp(-dt / 0.8);
-        if (parts.length < 24 && Math.random() < 0.3) {
-          parts.push({
-            x: Math.random() * w,
-            y: h + 2,
-            r: 0.9 + Math.random() * 1.1,
-            vy: -(10 + Math.random() * 12),
-            phase: Math.random() * 6.28,
-            life: 0,
-            span: 2.2 + Math.random() * 1.8
-          });
+        pulse *= Math.exp(-dt / 0.16);
+        if (typing.strokes > 0) { typing.strokes = 0; if (sparkBoost > 0) pulse = 1; }
+        const energy = typing.energy * sparkBoost;
+        speed += (1 + energy * 6 - speed) * (1 - Math.exp(-dt / 0.15));
+        if (parts.length < 30 && Math.random() < 0.35) {
+          parts.push({ x: Math.random() * w, y: h + 3, r: 0.9 + Math.random() * 1.1, vy: -(7 + Math.random() * 9), sway: (Math.random() - 0.5) * 10, phase: Math.random() * 6.28, life: 0, span: 2.4 + Math.random() * 2.4 });
         }
-        const spd = 1 + typing.energy * 5;
         ctx.clearRect(0, 0, w, h);
-        ctx.fillStyle = "#b39dff";
-        ctx.shadowColor = "#b39dff";
-        ctx.shadowBlur = 7 + typing.energy * 10;
+        ctx.fillStyle = sparkColor;
+        ctx.shadowColor = sparkColor;
+        ctx.shadowBlur = 6 + energy * 10 + pulse * 6;
         for (let i = parts.length - 1; i >= 0; i--) {
           const p = parts[i];
           p.life += dt;
-          if (p.life > p.span || p.y < -4) {
-            parts.splice(i, 1);
-            continue;
-          }
-          p.y += p.vy * dt * spd;
-          ctx.globalAlpha = Math.sin((p.life / p.span) * Math.PI) * 0.85;
+          if (p.life > p.span || p.y < -4) { parts.splice(i, 1); continue; }
+          const k = p.life / p.span;
+          const tw = 0.7 + 0.3 * Math.sin((now / 160) * (1 + energy) + p.phase);
+          p.y += p.vy * dt * speed;
+          const edge = Math.min(1, Math.max(0, p.y / 14), Math.max(0, (h - p.y) / 14));
+          ctx.globalAlpha = Math.min(1, Math.sin(k * Math.PI) * (0.9 + energy * 0.25) * tw) * edge;
           ctx.beginPath();
-          ctx.arc(p.x + Math.sin(now / 700 + p.phase) * 6, p.y, p.r, 0, Math.PI * 2);
+          ctx.arc(p.x + Math.sin((now / 900) * (1 + energy * 0.8) + p.phase) * p.sway, p.y, p.r * tw * (1 + energy * 0.35), 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -811,67 +1245,67 @@
       sendBtn.disabled = !armed;
       if (armed) sendBtn.setAttribute("data-armed", "");
       else sendBtn.removeAttribute("data-armed");
-      glyphPath.setAttribute("d", busy ? STOP_PATH : ARROW_PATH);
       if (busy) root.setAttribute("data-busy", "");
       else root.removeAttribute("data-busy");
+      if (menuKind === "at") plusBtn.setAttribute("data-on", ""); else plusBtn.removeAttribute("data-on");
+      if (menuKind === "model") modelBtn.setAttribute("data-on", ""); else modelBtn.removeAttribute("data-on");
+      if (menuKind === "effort") effortBtn.setAttribute("data-on", ""); else effortBtn.removeAttribute("data-on");
 
-      // Chips
       chipsEl.classList.toggle("hidden", attachments.length === 0);
       chipsEl.innerHTML = "";
       attachments.forEach((att, idx) => {
         const chip = document.createElement("span");
         chip.className = "prompt-bar__chip";
         const label = document.createElement("span");
+        label.className = "prompt-bar__chip-name";
         label.textContent = att.name || String(att);
         const rm = document.createElement("button");
         rm.type = "button";
+        rm.className = "prompt-bar__chip-x";
         rm.textContent = "✕";
-        rm.onclick = () => {
-          attachments.splice(idx, 1);
-          syncUI();
-        };
+        rm.onclick = () => { attachments.splice(idx, 1); syncUI(); };
         chip.appendChild(label);
         chip.appendChild(rm);
         chipsEl.appendChild(chip);
       });
 
-      // Auto-resize textarea
-      textarea.style.height = "auto";
-      textarea.style.height = Math.min(Math.max(textarea.scrollHeight, 44), LINE * 5) + "px";
+      textarea.style.height = "0px";
+      textarea.style.height = Math.min(Math.max(textarea.scrollHeight, 24), LINE * 5) + "px";
       updateSparks();
+      if (ebCtrl) ebCtrl.wake();
     }
 
     function renderMenu() {
       const tok = dismissed ? null : parseToken();
       const activeKind = menuKind || (tok ? tok.kind : null);
-      if (!activeKind) {
-        menuEl.classList.add("hidden");
-        return;
-      }
+      if (!activeKind) { menuEl.classList.add("hidden"); return; }
       menuEl.classList.remove("hidden");
       menuEl.setAttribute("data-kind", activeKind);
 
       if (activeKind === "effort") {
+        const pct = `calc(${EDGE}px + (100% - ${EDGE * 2}px) * ${effortIdx / Math.max(1, efforts.length - 1)})`;
+        const fillW = effortIdx === efforts.length - 1 ? "100%" : `calc(${pct} + 7px)`;
         menuEl.innerHTML = `
           <div class="prompt-bar__effort-head">
-            <span class="prompt-bar__effort-title">Reasoning Effort</span>
+            <span class="prompt-bar__effort-title">Effort</span>
             <span class="prompt-bar__effort-level">${efforts[effortIdx]}</span>
           </div>
           <div class="prompt-bar__effort-ends"><span>Faster</span><span>Smarter</span></div>
-          <div class="prompt-bar__effort-track" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="${efforts.length - 1}" aria-valuenow="${effortIdx}">
-            <div class="prompt-bar__effort-fill" style="width:${effortIdx === efforts.length - 1 ? "100%" : `calc(${EDGE}px + (100% - ${EDGE * 2}px) * ${effortIdx / (efforts.length - 1)})`}"></div>
-            ${efforts.map((_, i) => `<span class="prompt-bar__effort-pip ${i <= effortIdx ? "active" : ""}" style="left:calc(${EDGE}px + (100% - ${EDGE * 2}px) * ${i / (efforts.length - 1)})"></span>`).join("")}
-            <span class="prompt-bar__effort-thumb" style="left:calc(${EDGE}px + (100% - ${EDGE * 2}px) * ${effortIdx / (efforts.length - 1)})"></span>
+          <div class="prompt-bar__effort-track" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="${efforts.length - 1}" aria-valuenow="${effortIdx}" style="--pb-effort-x:${pct};--pb-effort-fill:${fillW}">
+            <span class="prompt-bar__effort-fill"></span>
+            ${efforts.map((_, i) => `<i class="prompt-bar__effort-dot" style="left:calc(${EDGE}px + (100% - ${EDGE * 2}px) * ${i / Math.max(1, efforts.length - 1)})"></i>`).join("")}
+            <span class="prompt-bar__effort-thumb"></span>
           </div>
         `;
         const track = menuEl.querySelector(".prompt-bar__effort-track");
-        track.addEventListener("pointerdown", (e) => {
+        const setFromE = (e) => {
           const r = track.getBoundingClientRect();
           const k = (e.clientX - r.left - EDGE) / Math.max(1, r.width - 2 * EDGE);
-          effortIdx = Math.max(0, Math.min(efforts.length - 1, Math.round(k * (efforts.length - 1))));
-          syncUI();
-          renderMenu();
-        });
+          const next = Math.max(0, Math.min(efforts.length - 1, Math.round(k * (efforts.length - 1))));
+          if (next !== effortIdx) { effortIdx = next; if (onEffortChange) onEffortChange(efforts[next]); syncUI(); renderMenu(); }
+        };
+        track.addEventListener("pointerdown", setFromE);
+        track.addEventListener("pointermove", (e) => { if (e.buttons & 1) setFromE(e); });
         return;
       }
 
@@ -882,10 +1316,7 @@
       else if (activeKind === "model") rows = models;
 
       menuCursor = Math.min(menuCursor, Math.max(0, rows.length - 1));
-      if (!rows.length) {
-        menuEl.innerHTML = `<div class="prompt-bar__empty">No matches</div>`;
-        return;
-      }
+      if (!rows.length) { menuEl.innerHTML = `<div class="prompt-bar__empty">No matches</div>`; return; }
       menuEl.innerHTML = "";
       rows.forEach((row, i) => {
         const btn = document.createElement("button");
@@ -893,12 +1324,10 @@
         btn.className = "prompt-bar__row";
         if (i === menuCursor) btn.setAttribute("data-active", "");
         btn.innerHTML = `
-          <span class="prompt-bar__row-main">
-            <span class="prompt-bar__row-name">${row.name}</span>
-            ${row.description ? `<span class="prompt-bar__row-desc">${row.description}</span>` : ""}
-          </span>
+          <span class="prompt-bar__row-name">${row.name}</span>
+          ${row.description ? `<span class="prompt-bar__row-desc">${row.description}</span>` : ""}
           ${row.tag ? `<span class="prompt-bar__row-tag">${row.tag}</span>` : ""}
-          ${activeKind === "model" && i === modelIdx ? `<span>✓</span>` : ""}
+          ${activeKind === "model" ? `<span class="prompt-bar__row-check"${i === modelIdx ? " data-on" : ""}>✓</span>` : ""}
         `;
         btn.onclick = () => pickRow(activeKind, row, i, tok);
         menuEl.appendChild(btn);
@@ -907,143 +1336,94 @@
 
     function pickRow(kind, row, idx, tok) {
       if (kind === "model") {
-        modelIdx = idx;
-        menuKind = null;
-        syncUI();
-        renderMenu();
-        textarea.focus();
-        return;
+        modelIdx = idx; menuKind = null; syncUI(); renderMenu(); textarea.focus(); return;
       }
       const head = tok ? textarea.value.slice(0, tok.start) : textarea.value;
       if (row.attach && onAttach) {
         textarea.value = head;
         Promise.resolve(onAttach()).then((files) => {
-          if (files) {
-            const arr = Array.isArray(files) ? files : [files];
-            arr.forEach((f) => attachments.push(f));
-            syncUI();
-          }
+          if (files) { (Array.isArray(files) ? files : [files]).forEach((f) => attachments.push(f)); syncUI(); }
         });
       } else if (kind === "at") {
         textarea.value = `${head}@${row.name} `;
       } else {
         textarea.value = `${head}${row.name} `;
       }
-      menuKind = null;
-      dismissed = false;
-      syncUI();
-      renderMenu();
-      textarea.focus();
+      menuKind = null; dismissed = false; syncUI(); renderMenu(); textarea.focus();
     }
 
     function triggerSend() {
-      if (busy) {
-        if (onStop) onStop();
-        return;
-      }
+      if (busy) { if (onStop) onStop(); return; }
       const val = textarea.value.trim();
       if (!val && attachments.length === 0) return;
       if (onSend) {
-        onSend(val, {
-          attachments: attachments.slice(),
-          model: models[modelIdx],
-          effort: efforts[effortIdx]
-        });
+        onSend(val, { attachments: attachments.slice(), model: models[modelIdx], effort: efforts[effortIdx] });
       }
-      menuKind = null;
-      dismissed = false;
-      syncUI();
-      renderMenu();
+      menuKind = null; dismissed = false; syncUI(); renderMenu();
     }
 
     textarea.addEventListener("input", () => {
-      dismissed = false;
-      menuCursor = 0;
+      dismissed = false; menuCursor = 0;
       if (effortIdx === efforts.length - 1) {
-        typing.energy = Math.min(1, typing.energy + 0.35);
+        typing.energy = Math.min(1.6, typing.energy + 0.22);
+        typing.strokes = Math.min(4, typing.strokes + 1);
       }
-      syncUI();
-      renderMenu();
+      syncUI(); renderMenu();
     });
 
     textarea.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !menuEl.classList.contains("hidden")) {
-        e.preventDefault();
-        menuKind = null;
-        dismissed = true;
-        renderMenu();
-        return;
+      const hasMenu = !menuEl.classList.contains("hidden") && (menuKind || parseToken());
+      if (e.key === "Escape" && hasMenu) {
+        e.preventDefault(); menuKind = null; dismissed = true; renderMenu(); return;
       }
       if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        triggerSend();
+        e.preventDefault(); triggerSend();
       }
     });
 
-    plusBtn.onclick = () => {
-      menuKind = menuKind === "at" ? null : "at";
-      renderMenu();
-    };
-    modelBtn.onclick = () => {
-      menuKind = menuKind === "model" ? null : "model";
-      renderMenu();
-    };
-    effortBtn.onclick = () => {
-      menuKind = menuKind === "effort" ? null : "effort";
-      renderMenu();
-    };
+    plusBtn.onclick = () => { menuKind = menuKind === "at" ? null : "at"; renderMenu(); syncUI(); };
+    modelBtn.onclick = () => { menuKind = menuKind === "model" ? null : "model"; renderMenu(); syncUI(); };
+    effortBtn.onclick = () => { menuKind = menuKind === "effort" ? null : "effort"; renderMenu(); syncUI(); };
     sendBtn.onclick = triggerSend;
+    sendBtn.addEventListener("pointerdown", () => { if (sendBtn.hasAttribute("data-armed")) sendBtn.setAttribute("data-pressed", ""); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => sendBtn.addEventListener(ev, () => sendBtn.removeAttribute("data-pressed")));
 
     if (dictBtn && onDictate) {
       dictBtn.onclick = () => {
         listening = !listening;
         if (listening) dictBtn.setAttribute("data-listening", "");
         else dictBtn.removeAttribute("data-listening");
-        Promise.resolve(onDictate(listening, (transcript) => {
-          if (transcript) {
-            textarea.value = transcript;
-            syncUI();
-          }
-        })).finally(() => {
-          listening = false;
-          dictBtn.removeAttribute("data-listening");
+        Promise.resolve(onDictate(listening, (tr) => { if (tr) { textarea.value = tr; syncUI(); } })).finally(() => {
+          listening = false; dictBtn.removeAttribute("data-listening");
         });
       };
     }
 
     document.addEventListener("pointerdown", (e) => {
-      if (!root.contains(e.target) && menuKind) {
-        menuKind = null;
-        renderMenu();
-      }
+      if (!root.contains(e.target) && menuKind) { menuKind = null; renderMenu(); syncUI(); }
     });
 
     syncUI();
 
     return {
       textarea,
-      setDraft(val) {
-        textarea.value = val;
-        syncUI();
-      },
+      setDraft(val) { textarea.value = val; syncUI(); },
       setBusy(nextBusy) {
-        busy = Boolean(nextBusy);
+        const next = Boolean(nextBusy);
+        if (next !== busy) { busy = next; animateMorph(busy); }
         syncUI();
       },
       setListening(isLit) {
         listening = Boolean(isLit);
-        if (dictBtn) {
-          if (listening) dictBtn.setAttribute("data-listening", "");
-          else dictBtn.removeAttribute("data-listening");
-        }
+        if (dictBtn) { if (listening) dictBtn.setAttribute("data-listening", ""); else dictBtn.removeAttribute("data-listening"); }
       },
-      submitWithText(val) {
-        textarea.value = val;
-        syncUI();
-        triggerSend();
-      },
+      getModel() { return models[modelIdx]; },
+      getEffort() { return efforts[effortIdx]; },
+      submitWithText(val) { textarea.value = val; syncUI(); triggerSend(); },
       destroy() {
         cancelAnimationFrame(sparkRaf);
+        cancelAnimationFrame(morphRaf);
+        if (ebCtrl) ebCtrl.destroy();
       }
     };
   }
@@ -1717,6 +2097,7 @@
 
   window.EDUAI_FX = {
     mountElectricLogo,
+    mountElectricBorder,
     mountLatticeLoader,
     mountVoiceOrb,
     mountPromptBar,

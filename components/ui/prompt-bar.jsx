@@ -514,24 +514,30 @@ export default function PromptBar({
                 aria-valuemax={efforts.length - 1}
                 aria-valuenow={effortIndex}
                 aria-valuetext={level}
-                onPointerDown={effortFromPointer}
+                style={{ '--pb-effort-x': stepAt(effortIndex), '--pb-effort-fill': fillAt(effortIndex) }}
+                onPointerDown={e => {
+                  if (e.button !== 0) return;
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {}
+                  e.currentTarget.focus({ preventScroll: true });
+                  effortFromPointer(e);
+                }}
+                onPointerMove={e => {
+                  if (e.buttons & 1) effortFromPointer(e);
+                }}
                 onKeyDown={onEffortKey}
               >
-                <div className="prompt-bar__effort-fill" style={{ width: fillAt(effortIndex) }} />
-                {efforts.map((stepName, i) => (
-                  <span
-                    key={stepName}
-                    className="prompt-bar__effort-pip"
-                    data-active={i <= effortIndex ? '' : undefined}
-                    style={{ left: stepAt(i) }}
-                  />
+                <span className="prompt-bar__effort-fill" />
+                {efforts.map((label, i) => (
+                  <i key={label} className="prompt-bar__effort-dot" style={{ left: stepAt(i) }} />
                 ))}
-                <span className="prompt-bar__effort-thumb" style={{ left: stepAt(effortIndex) }} />
+                <span className="prompt-bar__effort-thumb" />
               </div>
             </>
-          ) : list.length ? (
+          ) : (
             <>
-              <div ref={glowRef} className="prompt-bar__glow" aria-hidden="true" />
+              <span ref={glowRef} className="prompt-bar__glow" aria-hidden="true" />
               {list.map((row, i) => (
                 <button
                   key={row.key}
@@ -542,41 +548,52 @@ export default function PromptBar({
                   role="option"
                   aria-selected={i === cursor}
                   className="prompt-bar__row"
-                  data-active={i === cursor ? '' : undefined}
+                  onMouseDown={e => e.preventDefault()}
                   onPointerEnter={() => setActive(i)}
                   onClick={() => pick(row)}
                 >
-                  {row.icon ? <span className="prompt-bar__row-icon">{renderIcon(row.icon, 16)}</span> : null}
-                  <span className="prompt-bar__row-main">
-                    <span className="prompt-bar__row-name">{row.name}</span>
-                    {row.description ? <span className="prompt-bar__row-desc">{row.description}</span> : null}
-                  </span>
-                  {row.tag ? <span className="prompt-bar__row-tag">{row.tag}</span> : null}
-                  {open === 'model' && model?.key === row.key ? (
-                    <HugeiconsIcon icon={Tick02Icon} size={15} strokeWidth={2} />
+                  {open === 'at' ? <span className="prompt-bar__row-icon">{renderIcon(row.icon, 15)}</span> : null}
+                  <span className="prompt-bar__row-name">{row.name}</span>
+                  {row.description ? <span className="prompt-bar__row-desc">{row.description}</span> : null}
+                  {open === 'model' ? (
+                    <>
+                      <span className="prompt-bar__row-tag">{row.tag}</span>
+                      <span className="prompt-bar__row-check" data-on={row.key === model?.key ? '' : undefined}>
+                        <HugeiconsIcon icon={Tick02Icon} size={13} strokeWidth={2.5} />
+                      </span>
+                    </>
                   ) : null}
                 </button>
               ))}
+              {list.length === 0 ? <div className="prompt-bar__empty">No matches for “{query}”</div> : null}
             </>
-          ) : (
-            <div className="prompt-bar__empty">No matches</div>
           )}
         </div>
       ) : null}
 
-      <div className="prompt-bar__box">
-        {maxed ? <canvas ref={sparkRef} className="prompt-bar__sparks" aria-hidden="true" /> : null}
-        {attachments.length ? (
+      <div
+        className="prompt-bar__field"
+        role="presentation"
+        data-max={maxed ? '' : undefined}
+        onPointerDown={e => {
+          if (e.target === e.currentTarget || e.target === inputRef.current) closeMenus();
+        }}
+        onClick={focusInput}
+      >
+        <canvas ref={sparkRef} className="prompt-bar__sparks" aria-hidden="true" />
+        {attachments.length > 0 ? (
           <div className="prompt-bar__chips">
             {attachments.map((file, i) => (
               <span key={`${file}-${i}`} className="prompt-bar__chip">
-                <span>{file}</span>
+                <HugeiconsIcon icon={File02Icon} size={12} strokeWidth={2} />
+                <span className="prompt-bar__chip-name">{file}</span>
                 <button
                   type="button"
+                  className="prompt-bar__chip-x"
                   aria-label={`Remove ${file}`}
-                  onClick={() => setAttachments(a => a.filter((_, idx) => idx !== i))}
+                  onClick={() => setAttachments(a => a.filter((_, j) => j !== i))}
                 >
-                  <HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={2} />
+                  <HugeiconsIcon icon={Cancel01Icon} size={10} strokeWidth={2.5} />
                 </button>
               </span>
             ))}
@@ -588,96 +605,119 @@ export default function PromptBar({
           className="prompt-bar__input"
           rows={1}
           value={draft}
-          placeholder={placeholder}
+          placeholder={listening ? 'Listening…' : placeholder}
+          aria-label="Prompt"
           onChange={e => {
             setDraft(e.target.value);
+            typing.current.energy = Math.min(1.6, typing.current.energy + 0.22);
+            typing.current.strokes = Math.min(4, typing.current.strokes + 1);
             setDismissed(false);
+            closeMenus();
             setActive(0);
-            if (maxed) {
-              typing.current.energy = Math.min(1, typing.current.energy + 0.35);
-              typing.current.strokes += 1;
-            }
           }}
+          onFocus={closeMenus}
           onKeyDown={onKeyDown}
         />
 
-        <div className="prompt-bar__foot">
-          <div className="prompt-bar__tools">
+        <div className="prompt-bar__bar">
+          <button
+            type="button"
+            className="prompt-bar__tool"
+            aria-label="Add files and sources"
+            aria-expanded={plusOpen}
+            data-on={plusOpen ? '' : undefined}
+            onMouseDown={e => e.preventDefault()}
+            onClick={() => {
+              setModelOpen(false);
+              setEffortOpen(false);
+              setActive(0);
+              setPlusOpen(v => !v);
+              focusInput();
+            }}
+          >
+            <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={2} />
+          </button>
+          {models.length > 0 ? (
             <button
               type="button"
-              className="prompt-bar__btn"
-              aria-label="Add source or file"
-              data-open={plusOpen ? '' : undefined}
+              className="prompt-bar__pick"
+              aria-label="Choose model"
+              aria-expanded={modelOpen}
+              data-on={modelOpen ? '' : undefined}
+              onMouseDown={e => e.preventDefault()}
               onClick={() => {
-                setPlusOpen(o => !o);
-                setModelOpen(false);
+                setPlusOpen(false);
                 setEffortOpen(false);
+                setActive(Math.max(0, models.indexOf(model)));
+                setModelOpen(v => !v);
+                focusInput();
               }}
             >
-              <HugeiconsIcon icon={PlusSignIcon} size={16} strokeWidth={2} />
+              <span>{model.name}</span>
+              <HugeiconsIcon icon={ArrowDown01Icon} size={12} strokeWidth={2.4} />
             </button>
-
-            {models.length ? (
-              <button
-                type="button"
-                className="prompt-bar__pill"
-                data-open={modelOpen ? '' : undefined}
-                onClick={() => {
-                  setModelOpen(o => !o);
-                  setPlusOpen(false);
-                  setEffortOpen(false);
-                }}
-              >
-                <span>{model?.name}</span>
-                <HugeiconsIcon icon={ArrowDown01Icon} size={14} strokeWidth={2} />
-              </button>
-            ) : null}
-
-            {efforts.length ? (
-              <button
-                type="button"
-                className="prompt-bar__pill"
-                data-open={effortOpen ? '' : undefined}
-                onClick={() => {
-                  setEffortOpen(o => !o);
-                  setPlusOpen(false);
-                  setModelOpen(false);
-                }}
-              >
-                <HugeiconsIcon icon={SparklesIcon} size={14} strokeWidth={1.8} />
-                <span>{level}</span>
-              </button>
-            ) : null}
-          </div>
-
-          <div className="prompt-bar__tools">
-            {onDictate ? (
-              <button
-                type="button"
-                className="prompt-bar__btn"
-                aria-label={listening ? 'Stop dictation' : 'Dictate'}
-                data-listening={listening ? '' : undefined}
-                onClick={toggleListen}
-              >
-                <HugeiconsIcon icon={Mic01Icon} size={16} strokeWidth={1.8} />
-              </button>
-            ) : null}
+          ) : null}
+          {efforts.length > 0 ? (
             <button
               type="button"
-              className="prompt-bar__send"
-              disabled={!armed}
-              data-armed={armed ? '' : undefined}
-              data-pressed={pressed ? '' : undefined}
-              aria-label={busy ? 'Stop generating' : 'Send message'}
-              onPointerDown={down}
-              onPointerUp={up}
-              onPointerLeave={up}
-              onPointerCancel={up}
-              onClick={() => (busy ? latest.current.onStop?.() : send())}
+              className="prompt-bar__pick"
+              aria-label="Choose effort"
+              aria-expanded={effortOpen}
+              data-on={effortOpen ? '' : undefined}
+              data-max={maxed ? '' : undefined}
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => {
+                setPlusOpen(false);
+                setModelOpen(false);
+                setEffortOpen(v => !v);
+                focusInput();
+              }}
             >
-              <SendGlyph busy={busy} morphDuration={morphDuration} squash={squash} tilt={tilt} />
+              <HugeiconsIcon icon={SparklesIcon} size={13} strokeWidth={2} />
+              <span>{level}</span>
             </button>
-          </div>
+          ) : null}
+          <span className="prompt-bar__spacer" />
+          {onDictate ? (
+            <button
+              type="button"
+              className="prompt-bar__tool"
+              aria-label={listening ? 'Stop dictation' : 'Dictate'}
+              aria-pressed={listening}
+              data-on={listening ? '' : undefined}
+              onMouseDown={e => e.preventDefault()}
+              onClick={toggleListen}
+            >
+              {listening ? (
+                <span className="prompt-bar__eq" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              ) : (
+                <HugeiconsIcon icon={Mic01Icon} size={15} strokeWidth={2} />
+              )}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="prompt-bar__send"
+            disabled={!armed}
+            aria-label={busy ? 'Stop' : 'Send'}
+            data-armed={armed ? '' : undefined}
+            data-pressed={pressed ? '' : undefined}
+            onMouseDown={e => e.preventDefault()}
+            onPointerDown={down}
+            onPointerUp={up}
+            onPointerCancel={up}
+            onPointerLeave={up}
+            onClick={() => {
+              if (busy) latest.current.onStop?.();
+              else send();
+            }}
+          >
+            <SendGlyph busy={busy} morphDuration={morphDuration} squash={squash} tilt={tilt} />
+          </button>
         </div>
       </div>
     </div>

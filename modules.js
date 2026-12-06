@@ -536,8 +536,10 @@
             </div>
 
             <div class="form-group" style="margin-top: 1rem;">
-              <label>Enter Your Question or Doubt:</label>
-              <textarea id="tutor-prompt" class="form-input" rows="3" placeholder="e.g. Why is a concave mirror used in car headlights? or How do I balance Fe + H2O?"></textarea>
+              <label>Enter Your Question or Doubt (<code>@</code> sources, <code>/</code> modes, Effort):</label>
+              <div id="tutor-prompt-bar-mount">
+                <textarea id="tutor-prompt" class="form-input" rows="3" placeholder="e.g. Why is a concave mirror used in car headlights? or How do I balance Fe + H2O?"></textarea>
+              </div>
               <div style="display: flex; gap: 0.5rem; margin-top: 0.8rem; align-items: center; flex-wrap: wrap;">
                 <button id="tutor-btn-ask" class="btn-primary">Ask Personal Tutor</button>
                 <button id="tutor-demo-1" class="btn-outline btn-small">Demo: Headlights Mirror</button>
@@ -559,6 +561,17 @@
             selectedMode = pill.getAttribute("data-mode");
           });
         });
+
+        let tutorPb = null;
+        const tutorPbMount = container.querySelector("#tutor-prompt-bar-mount");
+        if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && tutorPbMount) {
+          tutorPb = window.EDUAI_FX.mountPromptBar(tutorPbMount, {
+            inputId: "tutor-prompt",
+            width: 780,
+            placeholder: "Ask Personal Tutor — type @ for CBSE notes or / for solve style...",
+            onSend: (txt) => respondToDoubt(txt)
+          });
+        }
 
         const askBtn = container.querySelector("#tutor-btn-ask");
         const chatStream = container.querySelector("#tutor-chat-stream");
@@ -692,16 +705,17 @@
         }
 
         askBtn.addEventListener("click", () => respondToDoubt());
+        const setTutorPrompt = (q) => { if (tutorPb) tutorPb.setDraft(q); else container.querySelector("#tutor-prompt").value = q; };
         container.querySelector("#tutor-demo-1").addEventListener("click", () => {
-          container.querySelector("#tutor-prompt").value = "Why are concave mirrors used in car headlights?";
+          setTutorPrompt("Why are concave mirrors used in car headlights?");
           respondToDoubt("Why are concave mirrors used in car headlights?");
         });
         container.querySelector("#tutor-demo-2").addEventListener("click", () => {
-          container.querySelector("#tutor-prompt").value = "Why is respiration considered an exothermic reaction?";
+          setTutorPrompt("Why is respiration considered an exothermic reaction?");
           respondToDoubt("Why is respiration considered an exothermic reaction?");
         });
         container.querySelector("#tutor-demo-3").addEventListener("click", () => {
-          container.querySelector("#tutor-prompt").value = "Why is double circulation necessary in human beings?";
+          setTutorPrompt("Why is double circulation necessary in human beings?");
           respondToDoubt("Why is double circulation necessary in human beings?");
         });
       }
@@ -2209,11 +2223,13 @@
               <button id="btn-voice-demo"class="btn-outline">Simulate Voice Query</button>
             </div>
 
-            <div class="form-group" style="text-align: left; max-width: 600px; margin: auto;">
+            <div class="form-group" style="text-align: left; max-width: 620px; margin: auto;">
               <label>Transcribed / Typed Question (Press Enter to Solve &amp; Speak):</label>
-              <div style="display:flex; gap:0.5rem;">
+              <div id="voice-prompt-bar-mount">
                 <input type="text" id="voice-transcript" class="form-input" placeholder="Speak into mic or type any question here..." />
-                <button id="btn-voice-solve"class="btn-primary btn-small">Solve</button>
+              </div>
+              <div style="margin-top: 0.65rem; display: flex; justify-content: flex-end;">
+                <button id="btn-voice-solve" class="btn-primary btn-small">Solve &amp; Speak</button>
               </div>
             </div>
           </div>
@@ -2227,6 +2243,16 @@
         const demoBtn = container.querySelector("#btn-voice-demo");
         const langSelect = container.querySelector("#voice-lang-select");
         const statusText = container.querySelector("#voice-status-text");
+        let voicePb = null;
+        const voicePbMount = container.querySelector("#voice-prompt-bar-mount");
+        if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && voicePbMount) {
+          voicePb = window.EDUAI_FX.mountPromptBar(voicePbMount, {
+            inputId: "voice-transcript",
+            width: 620,
+            placeholder: "Speak into mic or type any CBSE question to solve & hear...",
+            onSend: (txt) => processVoiceQuery(txt)
+          });
+        }
         const transcript = container.querySelector("#voice-transcript");
         const out = container.querySelector("#voice-output");
 
@@ -2582,9 +2608,11 @@
             </div>
             <div class="form-group" style="margin-top: 0.8rem;">
               <label>Ask a Question Grounded in This Document:</label>
-              <div style="display: flex; gap: 0.5rem;">
+              <div id="pdf-prompt-bar-mount">
                 <input type="text" id="pdf-qinput" class="form-input" placeholder="e.g. What are the main observations indicating a chemical reaction took place?" value="What are the main observations indicating a chemical reaction took place?" />
-                <button id="btn-query-pdf" class="btn-primary">Query Document</button>
+              </div>
+              <div style="margin-top: 0.65rem; display: flex; gap: 0.5rem;">
+                <button id="btn-query-pdf" class="btn-primary btn-small">Query Document</button>
               </div>
             </div>
           </div>
@@ -2615,8 +2643,20 @@
           }
         });
 
-        qBtn.addEventListener("click", () => {
-          const q = container.querySelector("#pdf-qinput").value.trim();
+        let pdfPb = null;
+        const pdfPbMount = container.querySelector("#pdf-prompt-bar-mount");
+        if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && pdfPbMount) {
+          pdfPb = window.EDUAI_FX.mountPromptBar(pdfPbMount, {
+            inputId: "pdf-qinput",
+            width: 780,
+            placeholder: "Ask a question grounded in this PDF/document...",
+            onSend: (txt) => runPdfQuery(txt)
+          });
+          pdfPb.setDraft("What are the main observations indicating a chemical reaction took place?");
+        }
+
+        function runPdfQuery(rawTxt) {
+          const q = (rawTxt || container.querySelector("#pdf-qinput").value).trim();
           if (!q) return;
           const docKey = docSel.value;
           const docObj = docKey === "custom"
@@ -2660,7 +2700,9 @@
                 </div>`;
             }
           });
-        });
+        }
+
+        qBtn.addEventListener("click", () => runPdfQuery());
       }
     },
 
@@ -2676,9 +2718,13 @@
               <button class="btn-outline btn-small multi-btn" data-concept="Double Circulation">Double Circulation</button>
               <button class="btn-outline btn-small multi-btn" data-concept="Snell's Law of Refraction">Snell's Law of Refraction</button>
             </div>
-            <div style="display: flex; gap: 0.5rem; margin-top: 0.8rem;">
-              <input type="text" id="multi-custom-input" class="form-input" placeholder="Or enter any topic (e.g. Ohm's Law, Saponification, Photosynthesis)..." />
-              <button id="multi-btn-gen" class="btn-primary">Translate & Explain</button>
+            <div style="margin-top: 0.85rem;">
+              <div id="multi-prompt-bar-mount">
+                <input type="text" id="multi-custom-input" class="form-input" placeholder="Or enter any topic (e.g. Ohm's Law, Saponification, Photosynthesis)..." />
+              </div>
+              <div style="margin-top: 0.65rem; display: flex; gap: 0.5rem;">
+                <button id="multi-btn-gen" class="btn-primary btn-small">Translate &amp; Explain</button>
+              </div>
             </div>
           </div>
 
@@ -2749,6 +2795,16 @@
             showMultilingual(btn.getAttribute("data-concept"));
           });
         });
+
+        const multiPbMount = container.querySelector("#multi-prompt-bar-mount");
+        if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && multiPbMount) {
+          window.EDUAI_FX.mountPromptBar(multiPbMount, {
+            inputId: "multi-custom-input",
+            width: 720,
+            placeholder: "Ask AI to explain any topic in Hinglish, Hindi & English...",
+            onSend: (val) => { if (val) showMultilingual(val); }
+          });
+        }
 
         container.querySelector("#multi-btn-gen").addEventListener("click", () => {
           const val = container.querySelector("#multi-custom-input").value.trim();
@@ -3789,6 +3845,7 @@
         if (window.EDUAI_FX && window.EDUAI_FX.mountPromptBar && centralPbMount) {
           centralPb = window.EDUAI_FX.mountPromptBar(centralPbMount, {
             inputId: "central-query",
+            width: 760,
             placeholder: "e.g. Find Class 10 Science PYQs, or Create a lesson plan for Chemistry...",
             onSend: (text) => routeQuery(text)
           });
@@ -3796,6 +3853,11 @@
         const qInput = container.querySelector("#central-query");
         const routeBtn = container.querySelector("#btn-central-route");
         const res = container.querySelector("#central-dispatch-results");
+        if (window.EDUAI_PENDING_AI_PROMPT) {
+          const pendingQ = window.EDUAI_PENDING_AI_PROMPT;
+          window.EDUAI_PENDING_AI_PROMPT = null;
+          setTimeout(() => { if (centralPb) centralPb.submitWithText(pendingQ); else routeQuery(pendingQ); }, 40);
+        }
 
         function fallbackRoute(qLower) {
           let targetId = 3;
