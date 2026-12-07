@@ -10,6 +10,13 @@
   const STORAGE_KEY = "eduai_ai_config";
   const DEFAULT_PROXY_URL = "";
   const VISION_MODEL = "qwen/qwen3.8-27b";
+  let activeClientKeyIdx = 0;
+
+  function parseKeyList(rawKey) {
+    if (!rawKey) return [];
+    if (rawKey === "__PROXY__") return ["__PROXY__"];
+    return String(rawKey).split(/[\s,;]+/).map(k => k.trim()).filter(Boolean);
+  }
 
   const PROVIDERS = {
     groq: {
@@ -249,10 +256,6 @@
     }
 
     const headers = { "Content-Type": "application/json" };
-    if (!isProxy && cfg.apiKey) {
-      headers["Authorization"] = `Bearer ${cfg.apiKey}`;
-    }
-
     const payload = {
       model,
       messages,
@@ -262,18 +265,40 @@
     if (jsonMode && !imageBase64 && cfg.provider !== "custom") {
       payload.response_format = { type: "json_object" };
     }
+    const bodyStr = JSON.stringify(payload);
 
-    const resp = await fetch(endpoint, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(payload),
-      signal
-    });
+    const keyList = isProxy ? ["__PROXY__"] : parseKeyList(cfg.apiKey);
+    const totalAttempts = Math.max(1, keyList.length);
+    const startIdx = activeClientKeyIdx % totalAttempts;
+    let resp = null;
+    let data = {};
 
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
-      const msg = data.error && data.error.message ? data.error.message : `HTTP ${resp.status}`;
-      throw new Error(`Groq API Error: ${msg}`);
+    for (let attempt = 0; attempt < totalAttempts; attempt++) {
+      const idx = (startIdx + attempt) % totalAttempts;
+      const reqHeaders = { ...headers };
+      if (!isProxy && keyList[idx]) {
+        reqHeaders["Authorization"] = `Bearer ${keyList[idx]}`;
+      }
+
+      resp = await fetch(endpoint, {
+        method: "POST",
+        headers: reqHeaders,
+        body: bodyStr,
+        signal
+      });
+
+      data = await resp.json().catch(() => ({}));
+      if (resp.ok) {
+        activeClientKeyIdx = idx;
+        break;
+      }
+
+      const retryable = [401, 403, 429, 500, 502, 503, 504].includes(resp.status);
+      if (!retryable || attempt === totalAttempts - 1) {
+        const msg = data.error && data.error.message ? data.error.message : `HTTP ${resp.status}`;
+        throw new Error(`Groq API Error: ${msg}`);
+      }
+      activeClientKeyIdx = (idx + 1) % totalAttempts;
     }
 
     const rawText = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content
@@ -442,9 +467,9 @@
           </div>
 
           <div class="form-group" style="margin-top: 0.85rem;">
-            <label>2. Paste Groq API Key:</label>
+            <label>2. Paste Groq API Key(s) (comma-separated for instant auto-failover):</label>
             <div style="display: flex; gap: 0.4rem;">
-              <input type="password" id="ai-cfg-key" class="form-input" autocomplete="off" placeholder="gsk_..." />
+              <input type="password" id="ai-cfg-key" class="form-input" autocomplete="off" placeholder="gsk_key1..., gsk_key2..." />
               <button type="button" id="ai-cfg-toggle-vis" class="btn-outline btn-small" title="Show/Hide Key">Show</button>
             </div>
           </div>
